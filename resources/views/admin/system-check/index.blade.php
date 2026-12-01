@@ -13,7 +13,9 @@
         ][$plugin['status']];
         $migrationBadge = [
             'ok' => ['All run', '#dcfce7', '#166534'],
-            'pending' => [count($migrations['pending']).' pending', '#fee2e2', '#991b1b'],
+            'pending' => $schema['ok']
+                ? [count($migrations['pending']).' not recorded', '#fef3c7', '#92400e']
+                : [count($migrations['pending']).' pending', '#fee2e2', '#991b1b'],
             'unknown' => ['Could not check', '#f3f4f6', '#374151'],
         ][$migrations['status']];
         $schemaBadge = $schema['ok']
@@ -49,6 +51,9 @@
             <div class="alert alert-success mb-4" role="alert"><strong>Everything is in order.</strong></div>
         @else
             <div class="alert alert-warning mb-4" role="alert"><strong>Something needs attention.</strong> See the cards below.</div>
+        @endif
+        @if($result['ok'] && $migrations['status'] === 'pending')
+            <div class="alert alert-info mb-4" role="alert">{{ count($migrations['pending']) }} migrations are not recorded as run, but every table FUSION needs exists. See the note below before running anything.</div>
         @endif
 
         <div class="grid grid-cols-12 gap-4 mb-5">
@@ -96,11 +101,19 @@
         @if($migrations['status'] === 'pending')
             <div class="card shadow-md mb-5">
                 <div class="card-body">
-                    <h2 class="text-lg font-semibold mb-2">Migrations not run yet ({{ count($migrations['pending']) }})</h2>
+                    <h2 class="text-lg font-semibold mb-2">Migrations {{ $schema['ok'] ? 'not recorded as run' : 'not run yet' }} ({{ count($migrations['pending']) }})</h2>
                     <ul style="margin-left:1.2rem;list-style:disc" class="text-sm">
                         @foreach($migrations['pending'] as $name)<li><code>{{ $name }}</code></li>@endforeach
                     </ul>
-                    <p class="mt-3 text-sm text-muted dark:text-darklink">Run <code>php artisan migrate</code> on the Laravel server.</p>
+                    @if($schema['ok'])
+                        <p class="mt-3 text-sm text-muted dark:text-darklink">
+                            All required tables and columns exist, so these were most likely applied by hand (SQL files) and never recorded.
+                            <strong>Do not run <code>php artisan migrate</code> blindly</strong>: it would try to create tables that already exist.
+                            Preview first with <code>php artisan migrate --pretend</code>.
+                        </p>
+                    @else
+                        <p class="mt-3 text-sm text-muted dark:text-darklink">Some required tables are missing (see below). Preview with <code>php artisan migrate --pretend</code>, then run <code>php artisan migrate</code> on the Laravel server.</p>
+                    @endif
                 </div>
             </div>
         @endif

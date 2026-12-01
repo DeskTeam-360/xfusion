@@ -21,7 +21,8 @@ class WpViewAllLog extends \App\Models\WpViewAllLog implements View
         $query = trim((string) ($params['query'] ?? ''));
         $source = trim((string) ($params['param2'] ?? ''));
 
-        $builder = static::query();
+        // The user and the gravity-form title of every row are loaded in two queries, not two per row.
+        $builder = static::query()->with(['user', 'wpGfEntry.wpGfForm']);
 
         if ($query !== '') {
             // % and _ typed by the person are searched literally, not as wildcards.
@@ -86,7 +87,7 @@ class WpViewAllLog extends \App\Models\WpViewAllLog implements View
     {
         if($data->source == "gravity_form"){
             // The entry (or its form) can be gone by now; show the plain reference then.
-            $data->reference = \App\Models\WpGfEntry::find($data->reference)?->wpGfForm?->title ?? $data->reference;
+            $data->reference = $data->wpGfEntry?->wpGfForm?->title ?? $data->reference;
         }else{
             $data->reference = $data->reference;
         }

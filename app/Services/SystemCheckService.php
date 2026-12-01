@@ -31,7 +31,9 @@ class SystemCheckService
         $schema = $this->schema->run();
 
         return [
-            'ok' => $plugin['status'] === 'ok' && $migrations['status'] === 'ok' && $schema['ok'],
+            // Migrations are shown but do not decide ok: this database was largely built from SQL files, so
+            // migrations can be "pending" although their tables exist (the schema check is what counts).
+            'ok' => $plugin['status'] === 'ok' && $schema['ok'],
             'system' => $this->systemVersion(),
             'plugin' => $plugin,
             'migrations' => $migrations,

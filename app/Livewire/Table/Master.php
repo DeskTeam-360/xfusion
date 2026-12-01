@@ -21,6 +21,9 @@ class Master extends Component
     public $dateSearch = false;
     public $extras = false;
 
+    /** Most rows "All" shows at once. */
+    public const ALL_ROWS_LIMIT = 1000;
+
     public $perPage = 10;
     public $sortField = "id";
     public $sortAsc = false;
@@ -145,14 +148,22 @@ class Master extends Component
         $this->model = new $this->model();
         $data = $this->model::tableSearch(['query' => $this->search, 'param1' => $this->param1, 'param2' => $this->param2, 'param3' => $this->param3])
             ->orderBy($this->sortField, $this->sortAsc ? 'asc' : 'desc');
+        $truncated = false;
+        $total = null;
         if ($this->perPage == -1) {
-            $data = $data->get();
+            // "All" on a big table (the activity log has ~4,800 rows) ran out of time/memory and answered 500.
+            // Show at most this many, and say so.
+            $total = (clone $data)->toBase()->getCountForPagination();
+            $truncated = $total > self::ALL_ROWS_LIMIT;
+            $data = $data->limit(self::ALL_ROWS_LIMIT)->get();
         } else {
             $data = $data->paginate($this->perPage);
         }
 
         $return = $this->model::tableView();
         $return["datas"] = $data;
+        $return["truncated"] = $truncated;
+        $return["total"] = $total;
         return $return;
     }
 

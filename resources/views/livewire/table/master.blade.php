@@ -124,6 +124,10 @@
         </table>
     </div>
 
+    @if($perPage == -1 && ($truncated ?? false))
+        <p class="mt-3 text-xs text-muted dark:text-darklink">Showing the first {{ number_format(\App\Livewire\Table\Master::ALL_ROWS_LIMIT) }} of {{ number_format($total) }}. Use the search or the filters to narrow it down.</p>
+    @endif
+
     @if($perPage != -1)
         <div class="admin-data-table__pagination">
             @php
