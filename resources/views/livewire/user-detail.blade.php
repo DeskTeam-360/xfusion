@@ -3,214 +3,204 @@
     $zoneRedBelow = \App\Livewire\UserDetail::SCORING_GAUGE_ZONE_RED_BELOW;
     $zoneAmberBelow = \App\Livewire\UserDetail::SCORING_GAUGE_ZONE_AMBER_BELOW;
     $gaugeArcSegments = \App\Livewire\UserDetail::scoringGaugeArcSegmentPaths();
-    $needleColor = '#000000';
-    // Compact gauge size — raised defaults (tweak rem values as needed).
-    $scoringGaugeCardMax = '12rem';
-    $scoringGaugeSvgMaxW = '7.5rem';
-    $scoringGaugeSvgMaxH = '6.25rem';
-    // ~3 cards + gaps (gap-3 = 0.75rem each).
-    $scoringGaugeRowMax = '40rem';
+
+    // Brand colours of the platform (same as the WordPress side).
+    $navy = '#1e2a52';
+    $green = '#5f9a3f';
+
+    $name = $identity['name'] ?? '—';
+    $initials = collect(preg_split('/\s+/', trim((string) $name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') ?: '?';
+
+    $totalDone = collect($courseProgress)->sum('completed');
+    $totalTopics = collect($courseProgress)->sum('total');
+    $overallPercent = $totalTopics > 0 ? (int) round($totalDone / $totalTopics * 100) : 0;
+    $coursesStarted = collect($courseProgress)->where('completed', '>', 0)->count();
+
+    $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 2, '.', ''), '0'), '.');
 @endphp
 
-<div class="w-full space-y-10">
-    <section class="card bg-base-100 shadow-sm border border-base-200">
-        <div class="card-body">
-            <h2 class="card-title text-lg">Identity</h2>
-            <dl class="grid gap-3 sm:grid-cols-2">
-                <div>
-                    <dt class="text-xs text-base-content/60">Name</dt>
-                    <dd class="font-medium">{{ $identity['name'] ?? '—' }}</dd>
+<div class="w-full" style="display:flex;flex-direction:column;gap:1.5rem">
+
+    {{-- ===== Profile ===== --}}
+    <section class="card shadow-md" style="overflow:hidden">
+        <div style="height:5rem;background:linear-gradient(120deg,#141d3d 0%,{{ $navy }} 55%,{{ $green }} 140%)"></div>
+        <div class="card-body" style="padding-top:0">
+            <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:1.25rem;margin-top:-2.25rem">
+                <div style="width:4.5rem;height:4.5rem;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:700;color:#fff;background:linear-gradient(135deg,{{ $navy }},{{ $green }});border:4px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15)">{{ $initials }}</div>
+                <div style="flex:1;min-width:14rem;padding-top:2.5rem">
+                    <h2 class="text-dark dark:text-white" style="margin:0;font-size:1.4rem;font-weight:700;line-height:1.2">{{ $name }}</h2>
+                    <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem">
+                        @if(($identity['role'] ?? '—') !== '—')
+                            <span style="padding:.15rem .7rem;border-radius:999px;font-size:.78rem;font-weight:600;background:#e0e7ff;color:#3730a3">{{ $identity['role'] }}</span>
+                        @endif
+                        @if(($identity['company'] ?? '—') !== '—')
+                            <span style="padding:.15rem .7rem;border-radius:999px;font-size:.78rem;font-weight:600;background:#dcfce7;color:#166534">{{ $identity['company'] }}</span>
+                        @endif
+                    </div>
                 </div>
-                <div>
-                    <dt class="text-xs text-base-content/60">Username</dt>
-                    <dd>{{ $identity['login'] ?? '—' }}</dd>
-                </div>
-                <div>
-                    <dt class="text-xs text-base-content/60">Email</dt>
-                    <dd>{{ $identity['email'] ?? '—' }}</dd>
-                </div>
-                <div>
-                    <dt class="text-xs text-base-content/60">Role</dt>
-                    <dd>{{ $identity['role'] ?? '—' }}</dd>
-                </div>
-                <div class="sm:col-span-2">
-                    <dt class="text-xs text-base-content/60">Company</dt>
-                    <dd>{{ $identity['company'] ?? '—' }}</dd>
-                </div>
+            </div>
+            <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem 2rem;margin:1.5rem 0 0">
+                @foreach([['Email', $identity['email'] ?? '—'], ['Username', $identity['login'] ?? '—'], ['Nicename', $identity['nicename'] ?? '—']] as [$label, $value])
+                    <div>
+                        <dt class="text-muted dark:text-darklink" style="font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em">{{ $label }}</dt>
+                        <dd class="text-dark dark:text-white" style="margin:.15rem 0 0;word-break:break-all">{{ $value !== '' ? $value : '—' }}</dd>
+                    </div>
+                @endforeach
             </dl>
         </div>
     </section>
 
-    <section class="card bg-base-100 shadow-sm border border-base-200">
+    {{-- ===== At a glance ===== --}}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1rem">
+        @foreach([
+            ['Overall progress', $overallPercent.'%', $totalDone.' of '.number_format($totalTopics).' topics', $green],
+            ['Courses started', $coursesStarted.' / '.count($courseProgress), 'with at least one topic done', $navy],
+            ['Topics completed', number_format($totalDone), 'across all courses', $navy],
+            ['Scoring groups', count($scoringGroups), 'with a gauge below', $navy],
+        ] as [$label, $value, $note, $accent])
+            <div class="card shadow-md" style="border-top:3px solid {{ $accent }}">
+                <div class="card-body" style="padding:1rem 1.25rem">
+                    <div class="text-muted dark:text-darklink" style="font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em">{{ $label }}</div>
+                    <div class="text-dark dark:text-white" style="font-size:1.75rem;font-weight:700;line-height:1.2;margin-top:.15rem">{{ $value }}</div>
+                    <div class="text-muted dark:text-darklink" style="font-size:.8rem">{{ $note }}</div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+
+    {{-- ===== Course progress ===== --}}
+    <section class="card shadow-md">
         <div class="card-body">
-            <h2 class="card-title text-lg">Course progress</h2>
-            <p class="text-sm text-base-content/70 mb-4">
-                Percentage of completed topics versus published topics per LearnDash course.
-            </p>
+            <h2 class="text-dark dark:text-white" style="margin:0 0 .15rem;font-size:1.1rem;font-weight:600">Course progress</h2>
+            <p class="text-muted dark:text-darklink" style="margin:0 0 1.25rem;font-size:.85rem">Completed topics against the published topics of each LearnDash course.</p>
 
             @if (count($courseProgress) === 0)
-                <p class="text-sm text-base-content/60">No course progress meta (<code>_sfwd-course_progress</code>) for this user.</p>
+                <p class="text-muted dark:text-darklink" style="font-size:.9rem">No course progress yet (<code>_sfwd-course_progress</code> is empty for this person).</p>
             @else
-                <div class="overflow-x-auto">
-                    <table class="table table-zebra table-sm">
-                        <thead>
-                            <tr>
-                                <th>Course</th>
-                                <th class="text-right">Done</th>
-                                <th class="w-48">Progress</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($courseProgress as $row)
-                                <tr>
-                                    <td class="font-medium">{{ $row['title'] }}</td>
-                                    <td class="text-right whitespace-nowrap text-sm">
-                                        {{ $row['completed'] }} / {{ $row['total'] }}
-                                    </td>
-                                    <td>
-                                        <div class="flex items-center gap-2">
-                                            <progress class="progress progress-primary flex-1" value="{{ $row['percent'] }}" max="100"></progress>
-                                            <span class="text-sm tabular-nums w-10 text-right">{{ $row['percent'] }}%</span>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                <div style="display:flex;flex-direction:column;gap:1rem">
+                    @foreach ($courseProgress as $row)
+                        <div>
+                            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.35rem">
+                                <span class="text-dark dark:text-white" style="font-weight:600">{{ $row['title'] }}</span>
+                                <span class="text-muted dark:text-darklink" style="font-size:.85rem;white-space:nowrap">{{ $row['completed'] }} / {{ $row['total'] }} topics &middot; <strong style="color:{{ $row['percent'] > 0 ? $green : '#9ca3af' }}">{{ $row['percent'] }}%</strong></span>
+                            </div>
+                            <div style="height:.6rem;border-radius:999px;background:#e5e7eb;overflow:hidden" role="progressbar" aria-valuenow="{{ $row['percent'] }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ $row['title'] }}">
+                                {{-- At least a sliver, so a started course is visible even at 1%. --}}
+                                <div style="height:100%;width:{{ $row['percent'] > 0 ? max($row['percent'], 2) : 0 }}%;border-radius:999px;background:linear-gradient(90deg,{{ $green }},#7cb356)"></div>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </div>
     </section>
 
-    <section class="card bg-base-100 shadow-sm border border-base-200">
+    {{-- ===== Scoring groups ===== --}}
+    <section class="card shadow-md">
         <div class="card-body">
-            <h2 class="card-title text-lg">Course scoring groups</h2>
-            <p class="text-sm text-base-content/70 mb-3">
-                Values come from each user’s latest active Gravity Forms submission per configured form and field.
-                The needle shows the <strong>group average</strong> on a <strong>0–{{ (int) $gaugeMax }}</strong> scale (capped at max).
-            </p>
-            <ul class="text-sm text-base-content/80 mb-4 space-y-1.5 border border-base-200 rounded-lg px-4 py-3 bg-base-200/30">
-                <li class="flex gap-2"><span aria-hidden="true">🔴</span> <span><strong class="text-red-600">Red</strong> (1–{{ (int) $zoneRedBelow }}): Needs improvement</span></li>
-                <li class="flex gap-2"><span aria-hidden="true">🟡</span> <span><strong class="text-yellow-600">Yellow</strong> ({{ $zoneRedBelow == floor($zoneRedBelow) ? (int) $zoneRedBelow : $zoneRedBelow }}–{{ rtrim(rtrim(number_format($zoneAmberBelow, 2, '.', ''), '0'), '.') }}): Progressing</span></li>
-                <li class="flex gap-2"><span aria-hidden="true">🟢</span> <span><strong class="text-green-600">Green</strong> ({{ rtrim(rtrim(number_format($zoneAmberBelow, 2, '.', ''), '0'), '.') }}–{{ (int) $gaugeMax }}): Excellent</span></li>
-            </ul>
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1.25rem">
+                <div style="max-width:42rem">
+                    <h2 class="text-dark dark:text-white" style="margin:0 0 .15rem;font-size:1.1rem;font-weight:600">Course scoring groups</h2>
+                    <p class="text-muted dark:text-darklink" style="margin:0;font-size:.85rem">
+                        From this person's latest active Gravity Forms answer to each configured field. The needle shows the group average on a 0&ndash;{{ (int) $gaugeMax }} scale.
+                    </p>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+                    <span style="padding:.2rem .7rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#fee2e2;color:#991b1b">Needs improvement &lt; {{ $fmt($zoneRedBelow) }}</span>
+                    <span style="padding:.2rem .7rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#fef3c7;color:#92400e">Progressing {{ $fmt($zoneRedBelow) }}&ndash;{{ $fmt($zoneAmberBelow) }}</span>
+                    <span style="padding:.2rem .7rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#dcfce7;color:#166534">Excellent &ge; {{ $fmt($zoneAmberBelow) }}</span>
+                </div>
+            </div>
 
             @if (count($scoringGroups) === 0)
-                <p class="text-sm text-base-content/60">No scoring groups configured, or all groups have no fields.</p>
+                <p class="text-muted dark:text-darklink" style="font-size:.9rem">No scoring groups are configured, or all of them have no fields.</p>
             @else
-                {{-- Compact RPM gauges: 3 per row, centered (including last partial row) --}}
-                <div class="mx-auto flex w-full flex-wrap justify-center gap-2 sm:gap-3" style="max-width: {{ $scoringGaugeRowMax }}">
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:1rem">
                     @foreach ($scoringGroups as $group)
-                        <div class="shrink-0 rounded-lg border border-base-200 bg-base-100 p-3 flex flex-col items-center text-center shadow-sm w-full" style="max-width: {{ $scoringGaugeCardMax }}">
-                            
-                            <svg
-                                class="w-full h-auto mx-auto"
-                                style="max-width: {{ $scoringGaugeSvgMaxW }}; max-height: {{ $scoringGaugeSvgMaxH }}"
-                                viewBox="0 0 220 130"
-                                role="img"
-                                aria-label="{{ $group['title'] }} gauge, 0 to {{ (int) $gaugeMax }}"
-                            >
+                        @php
+                            $isOpen = in_array($group['id'], $openGroups, true);
+                            $overScale = $group['average'] !== null && $group['average'] > $gaugeMax;
+                            $zoneBg = ['#dc2626' => '#fee2e2', '#ca8a04' => '#fef3c7', '#16a34a' => '#dcfce7'][$group['gauge_needle_color']] ?? '#f3f4f6';
+                        @endphp
+                        <div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:1rem .75rem;border:1px solid {{ $isOpen ? $green : '#e5e7eb' }};border-radius:.75rem;background:#fff;box-shadow:{{ $isOpen ? '0 0 0 3px rgba(95,154,63,.18)' : '0 1px 2px rgba(0,0,0,.04)' }};transition:box-shadow .15s,border-color .15s">
+                            <svg viewBox="0 0 220 130" role="img" aria-label="{{ $group['title'] }}: {{ $group['average'] ?? 'no data' }} on a scale of 0 to {{ (int) $gaugeMax }}" style="width:100%;max-width:9rem;height:auto">
                                 @foreach ($gaugeArcSegments as $seg)
-                                    <path
-                                        d="{{ $seg['d'] }}"
-                                        fill="none"
-                                        stroke="{{ $seg['stroke'] }}"
-                                        stroke-width="10"
-                                        stroke-linecap="round"
-                                    />
+                                    <path d="{{ $seg['d'] }}" fill="none" stroke="{{ $seg['stroke'] }}" stroke-width="12" stroke-linecap="round"/>
                                 @endforeach
                                 @for ($i = 0; $i <= 5; $i++)
                                     @php
                                         $theta = pi() * (1 - $i / 5);
-                                        $x1 = 110 + 72 * cos($theta);
-                                        $y1 = 110 - 72 * sin($theta);
-                                        $x2 = 110 + 62 * cos($theta);
-                                        $y2 = 110 - 62 * sin($theta);
-                                        $lx = 110 + 52 * cos($theta);
-                                        $ly = 110 - 52 * sin($theta);
+                                        $lx = 110 + 50 * cos($theta);
+                                        $ly = 110 - 50 * sin($theta);
                                     @endphp
-                                    <line x1="{{ $x1 }}" y1="{{ $y1 }}" x2="{{ $x2 }}" y2="{{ $y2 }}" stroke="#9ca3af" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/>
-                                    <text
-                                        x="{{ $lx }}"
-                                        y="{{ $ly + 4 }}"
-                                        text-anchor="middle"
-                                        fill="#6b7280"
-                                        font-size="11"
-                                        font-weight="600"
-                                    >{{ $i }}</text>
+                                    <text x="{{ $lx }}" y="{{ $ly + 4 }}" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">{{ $i }}</text>
                                 @endfor
                                 <g transform="rotate({{ number_format($group['gauge_needle_deg'], 2, '.', '') }} 110 110)">
-                                    <line
-                                        x1="110"
-                                        y1="112"
-                                        x2="110"
-                                        y2="36"
-                                        fill="none"
-                                        stroke="{{ $needleColor }}"
-                                        stroke-width="4"
-                                        stroke-linecap="round"
-                                    />
+                                    <line x1="110" y1="112" x2="110" y2="40" stroke="{{ $navy }}" stroke-width="4" stroke-linecap="round"/>
                                 </g>
-                                <circle cx="110" cy="110" r="7" fill="#1f2937"/>
-                                <circle cx="110" cy="110" r="4" fill="#ffffff"/>
+                                <circle cx="110" cy="110" r="8" fill="{{ $navy }}"/>
+                                <circle cx="110" cy="110" r="3.5" fill="#fff"/>
                             </svg>
-                            <div class="mt-1 w-full space-y-1">
-                            <h3 class="text-xs font-semibold leading-tight line-clamp-2 min-h-[2.5rem] w-full mb-0.5 px-0.5" title="{{ $group['title'] }}">
-                                {{ $group['title'] }}
-                            </h3>
-                                @if ($group['average'] !== null)
-                                    <p class="text-base font-bold tabular-nums leading-tight">{{ $group['average'] }}</p>
-                                    <p class="text-xs font-medium leading-tight line-clamp-1" style="color: {{ $group['gauge_needle_color'] }}">{{ $group['gauge_zone_label'] }}</p>
-                                @else
-                                    <p class="text-xs text-base-content/60">—</p>
+
+                            <h3 title="{{ $group['title'] }}" style="margin:.5rem 0 0;font-size:.85rem;font-weight:600;line-height:1.25;color:#111827;min-height:2.1rem;display:flex;align-items:center">{{ $group['title'] }}</h3>
+
+                            @if ($group['average'] !== null)
+                                <div style="font-size:1.6rem;font-weight:700;line-height:1.2;color:{{ $group['gauge_needle_color'] }}">{{ $fmt($group['average']) }}</div>
+                                <span style="margin-top:.25rem;padding:.1rem .6rem;border-radius:999px;font-size:.72rem;font-weight:600;background:{{ $zoneBg }};color:{{ $group['gauge_needle_color'] }}">{{ $group['gauge_zone_label'] }}</span>
+                                @if ($overScale)
+                                    <span style="margin-top:.35rem;font-size:.7rem;line-height:1.3;color:#92400e" title="The average is above the 0-{{ (int) $gaugeMax }} scale, so the needle stops at {{ (int) $gaugeMax }}. The stored answers may be percentages.">above the scale</span>
                                 @endif
-                                <p class="text-xs text-base-content/60 tabular-nums">
-                                    {{ $group['responses_answered'] }} responses
-                                </p>
-                            </div>
+                            @else
+                                <div style="font-size:1.1rem;font-weight:600;color:#9ca3af;margin-top:.25rem">No data</div>
+                            @endif
+
+                            <div style="margin-top:.5rem;font-size:.75rem;color:#6b7280">{{ $group['responses_answered'] }} of {{ $group['total_fields'] }} answered</div>
+
+                            <button type="button" wire:click="toggleGroup({{ $group['id'] }})" wire:loading.attr="disabled"
+                                    style="margin-top:.75rem;padding:.3rem .85rem;border-radius:999px;border:1px solid {{ $isOpen ? $green : '#d1d5db' }};background:{{ $isOpen ? $green : '#fff' }};color:{{ $isOpen ? '#fff' : '#374151' }};font-size:.75rem;font-weight:600;cursor:pointer">
+                                {{ $isOpen ? 'Hide fields' : 'Show fields' }}
+                            </button>
                         </div>
                     @endforeach
                 </div>
 
-                {{-- Full field breakdown tables --}}
-                <div class="mt-10 space-y-8">
-                    @foreach ($scoringGroups as $group)
-                        <div class="mt-5 mb-5 pt-6 first:pt-0">
-                            <h3 class="font-semibold text-base mb-1">{{ $group['title'] }}</h3>
-                            <p class="text-xs text-base-content/60 mb-2 tabular-nums">{{ $group['responses_answered'] }} responses</p>
-                            @if (! empty($group['description']))
-                                <p class="text-sm text-base-content/70 mb-3">{{ $group['description'] }}</p>
-                            @endif
-                            @php $isOpen = in_array($group['id'], $openGroups, true); @endphp
-                            <button type="button" wire:click="toggleGroup({{ $group['id'] }})" wire:loading.attr="disabled"
-                                    class="btn btn-light-primary text-nowrap" style="margin-bottom:.75rem">
-                                {{ $isOpen ? 'Hide' : 'Show' }} the {{ number_format($group['total_fields']) }} fields
-                            </button>
-                            @if ($isOpen)
-                                <div class="overflow-x-auto">
-                                    <table class="table table-zebra table-sm" style="width: 100%;">
-                                        <thead>
-                                            <tr>
-                                                <th style="text-align: left;">Form</th>
-                                                <th style="text-align: left;">Field</th>
-                                                <th style="text-align: left;">Value</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach ($this->rowsFor($group['id']) as $r)
-                                                <tr>
-                                                    <td class="text-sm">{{ $r['form_title'] }}</td>
-                                                    <td class="text-sm">{{ $r['field_label'] }}</td>
-                                                    <td class="text-sm">{{ $r['value'] }}</td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
+                {{-- Field-by-field tables, one per opened group (built only when opened). --}}
+                @foreach ($scoringGroups as $group)
+                    @if (in_array($group['id'], $openGroups, true))
+                        @php $fieldRows = $this->rowsFor($group['id']); @endphp
+                        <div wire:key="fields-{{ $group['id'] }}" style="margin-top:1.5rem;border:1px solid #e5e7eb;border-radius:.75rem;overflow:hidden;background:#fff">
+                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;padding:.85rem 1.1rem;background:#f9fafb;border-bottom:1px solid #e5e7eb">
+                                <div>
+                                    <h3 style="margin:0;font-size:.95rem;font-weight:600;color:#111827">{{ $group['title'] }}</h3>
+                                    @if (! empty($group['description']))
+                                        <p style="margin:.15rem 0 0;font-size:.8rem;color:#6b7280">{{ $group['description'] }}</p>
+                                    @endif
                                 </div>
-                            @endif
+                                <span style="font-size:.78rem;color:#6b7280">{{ $group['responses_answered'] }} of {{ $group['total_fields'] }} answered</span>
+                            </div>
+                            <div style="max-height:28rem;overflow:auto">
+                                <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+                                    <thead>
+                                        <tr style="position:sticky;top:0;background:#fff;box-shadow:0 1px 0 #e5e7eb">
+                                            <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Form</th>
+                                            <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Field</th>
+                                            <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Answer</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($fieldRows as $r)
+                                            <tr style="{{ $loop->even ? 'background:#f9fafb' : '' }}">
+                                                <td style="padding:.55rem 1.1rem;color:#374151;vertical-align:top">{{ $r['form_title'] }}</td>
+                                                <td style="padding:.55rem 1.1rem;color:#111827;vertical-align:top">{{ $r['field_label'] }}</td>
+                                                <td style="padding:.55rem 1.1rem;vertical-align:top;font-weight:{{ $r['value'] === '—' ? '400' : '600' }};color:{{ $r['value'] === '—' ? '#9ca3af' : '#111827' }}">{{ $r['value'] }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-                    @endforeach
-                </div>
+                    @endif
+                @endforeach
             @endif
         </div>
     </section>
