@@ -38,10 +38,11 @@
                     </div>
 
                     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-top:1.75rem">
-                        <a href="{{ route('company.add-employee', $id) }}" class="btn btn-primary text-nowrap">+ Add employee</a>
-                        <a href="{{ route('company.add-employee-from-users', $id) }}" class="btn btn-light-info text-nowrap">Add from existing users</a>
+                        <x-admin.action :href="route('company.add-employee', $id)" variant="primary">+ Add employee</x-admin.action>
+                        <x-admin.action :href="route('company.add-employee-from-users', $id)" variant="soft">Add from existing users</x-admin.action>
                         {!! $moreActions !!}
-                        <a href="{{ route('company.show-detail', $id) }}" class="btn-outline-primary inline-flex items-center gap-1.5">Company detail</a>
+                        <x-admin.action :href="route('company.dashboard', $id)" variant="warning">Dashboard</x-admin.action>
+                        <x-admin.action :href="route('company.show-detail', $id)" variant="outline">&larr; Company detail</x-admin.action>
                     </div>
                 </div>
             </div>

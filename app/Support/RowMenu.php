@@ -41,7 +41,8 @@ final class RowMenu
         return "<div style='display:flex;align-items:center;justify-content:flex-end;gap:.4rem;flex-wrap:nowrap'>"
             . $buttonsHtml
             . "<div x-data=\"{ open: false, top: 0, right: 0 }\" @click.outside=\"open = false\" @scroll.window=\"open = false\" @keydown.escape.window=\"open = false\" style='position:relative'>"
-            . "<button type='button' class='btn btn-light-secondary text-nowrap' aria-haspopup='true' :aria-expanded=\"open\""
+            . "<button type='button' aria-haspopup='true' :aria-expanded=\"open\""
+            . " style='display:inline-flex;align-items:center;flex:0 0 auto;white-space:nowrap;padding:.5rem .9rem;border-radius:.5rem;border:0;background:#ecf2ff;color:#4a6fe0;font-size:.875rem;font-weight:600;line-height:1.25;cursor:pointer'"
             . " @click=\"open = ! open; if (open) { const r = \$el.getBoundingClientRect(); top = r.bottom + 4; right = window.innerWidth - r.right }\">" . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . " &#9662;</button>"
             . "<div x-show=\"open\" x-cloak x-transition.opacity.duration.100ms"
             // Object form on purpose: a string would replace the whole style attribute (box, border, shadow).

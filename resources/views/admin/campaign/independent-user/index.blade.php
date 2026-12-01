@@ -12,8 +12,8 @@
                     </div>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:.5rem">
-                    <a href="{{ route('user.detail', $id) }}" class="btn btn-light-primary text-nowrap">User detail</a>
-                    <a href="{{ route('user.index') }}" class="btn-outline-primary inline-flex items-center gap-1.5">Back to users</a>
+                    <x-admin.action :href="route('user.detail', $id)" variant="soft">User detail</x-admin.action>
+                    <x-admin.action :href="route('user.index')" variant="outline">&larr; All users</x-admin.action>
                 </div>
             </div>
 

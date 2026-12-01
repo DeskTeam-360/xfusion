@@ -32,10 +32,10 @@
                         </div>
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:.5rem;padding-top:2.5rem">
-                        <a href="{{ route('company.edit', $id) }}" class="btn btn-primary text-nowrap">Edit</a>
-                        <a href="{{ route('company.show', $id) }}" class="btn btn-light-info text-nowrap">Employees</a>
-                        <a href="{{ route('company.dashboard', $id) }}" class="btn btn-light-warning text-nowrap">Dashboard</a>
-                        <a href="{{ route('company.index') }}" class="btn-outline-primary inline-flex items-center gap-1.5">All companies</a>
+                        <x-admin.action :href="route('company.edit', $id)" variant="primary">Edit</x-admin.action>
+                        <x-admin.action :href="route('company.show', $id)" variant="soft">Employees</x-admin.action>
+                        <x-admin.action :href="route('company.dashboard', $id)" variant="warning">Dashboard</x-admin.action>
+                        <x-admin.action :href="route('company.index')" variant="outline">&larr; All companies</x-admin.action>
                     </div>
                 </div>
 

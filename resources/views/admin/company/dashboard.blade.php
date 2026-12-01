@@ -30,9 +30,9 @@
                     </div>
 
                     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding-top:1.75rem">
-                        <a href="{{ route('company.show-detail', $id) }}" class="btn btn-light-info text-nowrap">&larr; Company detail</a>
-                        <a href="{{ route('company.show', $id) }}" class="btn btn-light-primary text-nowrap">Employees</a>
-                        <a href="{{ route('company.index') }}" class="btn-outline-primary inline-flex items-center gap-1.5">All companies</a>
+                        <x-admin.action :href="route('company.show-detail', $id)" variant="soft">&larr; Company detail</x-admin.action>
+                        <x-admin.action :href="route('company.show', $id)" variant="soft">Employees</x-admin.action>
+                        <x-admin.action :href="route('company.index')" variant="outline">All companies</x-admin.action>
                     </div>
                 </div>
                 <p class="text-muted dark:text-darklink" style="margin:1rem 0 0;font-size:.85rem">Course scoring, participation and exports for this company's employees.</p>
