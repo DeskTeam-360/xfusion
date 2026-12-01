@@ -58,6 +58,22 @@
                                 <!-- End Sidebar Toggle -->
                             </div>
 
+                            {{-- The system version set in WordPress (Settings > FUSION System Version), so it is visible on every page. --}}
+                            @php
+                                try {
+                                    $systemVersion = \Illuminate\Support\Facades\Cache::remember('system.version.badge', 60, fn () => app(\App\Services\SystemCheckService::class)->systemVersion());
+                                } catch (\Throwable $e) {
+                                    $systemVersion = ['version' => null, 'updated' => null];
+                                }
+                            @endphp
+                            @if(! empty($systemVersion['version']))
+                                <a href="{{ route('system-check.index') }}"
+                                   title="FUSION system version{{ ! empty($systemVersion['updated']) ? ', last changed '.\Illuminate\Support\Carbon::createFromTimestamp($systemVersion['updated'])->toDateString() : '' }}. Set in WordPress."
+                                   style="display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .7rem;border-radius:999px;background:#e0e7ff;color:#3730a3;font-size:.75rem;font-weight:700;text-decoration:none;white-space:nowrap">
+                                    System <span style="font-variant-numeric:tabular-nums">v{{ ltrim((string) $systemVersion['version'], 'vV') }}</span>
+                                </a>
+                            @endif
+
                             <a class="hidden lg:flex relative hs-dropdown-toggle cursor-pointer text-xl hover:text-primary text-link dark:text-darklink h-10 w-10 light-dark-hoverbg  justify-center items-center rounded-full"
                                data-hs-overlay="#hs-focus-management-modal">
 {{--                                <i class="ti ti-search relative"></i>--}}
