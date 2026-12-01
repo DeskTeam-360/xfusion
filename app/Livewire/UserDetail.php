@@ -566,6 +566,17 @@ class UserDetail extends Component
     /** Group ids whose field table is open. @var list<int> */
     public array $openGroups = [];
 
+    /** Field table filter: all | filled | empty. */
+    public string $fieldFilter = 'all';
+
+    /** Text typed in the field table search box. */
+    public string $fieldSearch = '';
+
+    public function setFieldFilter(string $filter): void
+    {
+        $this->fieldFilter = in_array($filter, ['all', 'filled', 'empty'], true) ? $filter : 'all';
+    }
+
     public function toggleGroup(int $groupId): void
     {
         $this->openGroups = in_array($groupId, $this->openGroups, true)

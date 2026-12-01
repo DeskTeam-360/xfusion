@@ -167,7 +167,31 @@
                 {{-- Field-by-field tables, one per opened group (built only when opened). --}}
                 @foreach ($scoringGroups as $group)
                     @if (in_array($group['id'], $openGroups, true))
-                        @php $fieldRows = $this->rowsFor($group['id']); @endphp
+                        @php
+                            $allRows = $this->rowsFor($group['id']);
+                            $isFilled = static fn (array $r): bool => $r['value'] !== '—';
+                            $filledCount = count(array_filter($allRows, $isFilled));
+                            $emptyCount = count($allRows) - $filledCount;
+
+                            // Per form: how many of its fields are answered (for the form headings).
+                            $perForm = [];
+                            foreach ($allRows as $r) {
+                                $perForm[$r['form_title']]['total'] = ($perForm[$r['form_title']]['total'] ?? 0) + 1;
+                                $perForm[$r['form_title']]['filled'] = ($perForm[$r['form_title']]['filled'] ?? 0) + ($isFilled($r) ? 1 : 0);
+                            }
+
+                            $needle = mb_strtolower(trim($fieldSearch));
+                            $fieldRows = array_values(array_filter($allRows, function (array $r) use ($isFilled, $needle) {
+                                if ($this->fieldFilter === 'filled' && ! $isFilled($r)) {
+                                    return false;
+                                }
+                                if ($this->fieldFilter === 'empty' && $isFilled($r)) {
+                                    return false;
+                                }
+
+                                return $needle === '' || str_contains(mb_strtolower($r['form_title'].' '.$r['field_label'].' '.$r['value']), $needle);
+                            }));
+                        @endphp
                         <div wire:key="fields-{{ $group['id'] }}" style="margin-top:1.5rem;border:1px solid #e5e7eb;border-radius:.75rem;overflow:hidden;background:#fff">
                             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;padding:.85rem 1.1rem;background:#f9fafb;border-bottom:1px solid #e5e7eb">
                                 <div>
@@ -178,34 +202,66 @@
                                 </div>
                                 <span style="font-size:.78rem;color:#6b7280">{{ $group['responses_answered'] }} of {{ $group['total_fields'] }} scored</span>
                             </div>
-                            <p style="margin:0;padding:.6rem 1.1rem;font-size:.78rem;color:#6b7280;background:#fffbeb;border-bottom:1px solid #fde68a">
+
+                            {{-- Filter: all / filled in / not filled in, plus a text search --}}
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.7rem 1.1rem;border-bottom:1px solid #e5e7eb">
+                                @foreach ([['all', 'All', count($allRows)], ['filled', 'Filled in', $filledCount], ['empty', 'Not filled in', $emptyCount]] as [$key, $label, $n])
+                                    @php $on = $fieldFilter === $key; @endphp
+                                    <button type="button" wire:click="setFieldFilter('{{ $key }}')"
+                                            style="padding:.3rem .8rem;border-radius:999px;border:1px solid {{ $on ? $green : '#d1d5db' }};background:{{ $on ? $green : '#fff' }};color:{{ $on ? '#fff' : '#374151' }};font-size:.78rem;font-weight:600;cursor:pointer">
+                                        {{ $label }} <span style="opacity:.8">{{ number_format($n) }}</span>
+                                    </button>
+                                @endforeach
+                                <input type="search" wire:model.live.debounce.300ms="fieldSearch" placeholder="Search form, field or answer…"
+                                       style="margin-left:auto;min-width:14rem;flex:0 1 20rem;padding:.35rem .75rem;border:1px solid #d1d5db;border-radius:.5rem;font-size:.82rem">
+                            </div>
+
+                            <p style="margin:0;padding:.55rem 1.1rem;font-size:.78rem;color:#6b7280;background:#fffbeb;border-bottom:1px solid #fde68a">
                                 Only whole-number answers from 1 to 5 are scores. The group value is the weighted mean: sum(score &times; weight) &divide; sum(weight). Other answers are listed but not counted.
                             </p>
-                            <div style="max-height:28rem;overflow:auto">
-                                <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+
+                            <div style="max-height:34rem;overflow:auto">
+                                <table style="width:100%;border-collapse:collapse;font-size:.85rem;table-layout:fixed">
+                                    <colgroup>
+                                        <col style="width:58%"><col style="width:32%"><col style="width:10%">
+                                    </colgroup>
                                     <thead>
-                                        <tr style="position:sticky;top:0;background:#fff;box-shadow:0 1px 0 #e5e7eb">
-                                            <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Form</th>
+                                        <tr style="position:sticky;top:0;z-index:1;background:#fff;box-shadow:0 1px 0 #e5e7eb">
                                             <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Field</th>
                                             <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Answer</th>
                                             <th style="text-align:right;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Weight</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach ($fieldRows as $r)
-                                            <tr style="{{ $loop->even ? 'background:#f9fafb' : '' }}">
-                                                <td style="padding:.55rem 1.1rem;color:#374151;vertical-align:top">{{ $r['form_title'] }}</td>
-                                                <td style="padding:.55rem 1.1rem;color:#111827;vertical-align:top">{{ $r['field_label'] }}</td>
-                                                <td style="padding:.55rem 1.1rem;vertical-align:top">
+                                        @php $previousForm = null; @endphp
+                                        @forelse ($fieldRows as $r)
+                                            @if ($r['form_title'] !== $previousForm)
+                                                @php $previousForm = $r['form_title']; @endphp
+                                                <tr>
+                                                    <td colspan="3" style="padding:.6rem 1.1rem;background:#eef2ff;border-top:1px solid #e0e7ff;border-bottom:1px solid #e0e7ff">
+                                                        <span style="font-weight:600;color:{{ $navy }}">{{ $r['form_title'] }}</span>
+                                                        <span style="margin-left:.5rem;font-size:.75rem;color:#6b7280">{{ $perForm[$r['form_title']]['filled'] }} of {{ $perForm[$r['form_title']]['total'] }} filled in</span>
+                                                    </td>
+                                                </tr>
+                                            @endif
+                                            <tr style="border-bottom:1px solid #f3f4f6">
+                                                <td style="padding:.55rem 1.1rem;color:#111827;vertical-align:top;overflow-wrap:anywhere">{{ $r['field_label'] }}</td>
+                                                <td style="padding:.55rem 1.1rem;vertical-align:top;overflow-wrap:anywhere">
                                                     @if ($r['numeric'] !== null)
                                                         <span title="Counts toward the group average" style="display:inline-block;min-width:1.6rem;text-align:center;padding:.05rem .5rem;border-radius:999px;font-weight:700;background:#dcfce7;color:#166534">{{ (int) $r['numeric'] }}</span>
+                                                    @elseif ($r['value'] === '—')
+                                                        <span title="Not answered" style="color:#9ca3af">&mdash;</span>
                                                     @else
-                                                        <span title="{{ $r['value'] === '—' ? 'Not answered' : 'Not a 1-5 score, so it does not count' }}" style="color:#9ca3af">{{ $r['value'] }}</span>
+                                                        <span title="Not a 1-5 score, so it does not count" style="color:#111827">{{ $r['value'] }}</span>
                                                     @endif
                                                 </td>
                                                 <td style="padding:.55rem 1.1rem;vertical-align:top;text-align:right;color:#6b7280;font-variant-numeric:tabular-nums">{{ $fmt($r['weight']) }}</td>
                                             </tr>
-                                        @endforeach
+                                        @empty
+                                            <tr>
+                                                <td colspan="3" style="padding:1.5rem;text-align:center;color:#6b7280">No fields match this filter.</td>
+                                            </tr>
+                                        @endforelse
                                     </tbody>
                                 </table>
                             </div>
