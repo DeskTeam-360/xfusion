@@ -273,7 +273,7 @@ Route::middleware(['auth',],)->group(function () {
 
     Route::resource('campaign', CampaignController::class,)->only('index', 'create', 'edit',);
     Route::resource('company', CompanyController::class,)->only('index', 'create', 'edit',);
-    Route::resource('company-group', CompanyGroupController::class)->only('index', 'create', 'edit');
+    Route::resource('company-group', CompanyGroupController::class)->only('index', 'create', 'edit', 'destroy');
     Route::resource('user', UserController::class,)->only('index', 'create', 'edit', 'show',);
     Route::resource('report', ReportController::class,)->only('index', 'create', 'edit',);
     Route::resource('tag', TagController::class,)->only('index', 'create', 'show',);

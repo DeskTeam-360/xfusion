@@ -12,7 +12,13 @@
         $tenantUrl = filled($company->slug) ? \App\Support\WordpressPublicUrl::tenantUrl($company->slug) : null;
         $tenantBase = \App\Support\WordpressPublicUrl::tenantBase();
         $employeeCount = $company->companyEmployees()->count();
-        $groupCount = \App\Models\CompanyGroup::query()->where('company_id', $company->id)->count();
+        $groups = \App\Models\CompanyGroup::query()
+            ->where('company_id', $company->id)
+            ->withCount('details')
+            ->with(['details' => fn ($q) => $q->where('status', \App\Models\CompanyGroup::STATUS_LEADER)->with('user:ID,display_name,user_nicename')])
+            ->orderBy('title')
+            ->get();
+        $groupCount = $groups->count();
     @endphp
 
     <div class="px-5 py-5" style="display:flex;flex-direction:column;gap:1.5rem">
@@ -151,7 +157,56 @@
                 </div>
                 <x-admin.action :href="route('company-group.create', ['company' => $id])" variant="primary">+ New group</x-admin.action>
             </div>
-            <livewire:table.master name="CompanyGroupTable" :param1="$id" wire:key="company-groups-{{ $id }}" />
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:1rem">
+                @foreach($groups as $group)
+                    @php
+                        $leaderDetail = $group->details->first();
+                        $leaderName = $leaderDetail?->user?->display_name ?: $leaderDetail?->user?->user_nicename;
+                        $people = (int) $group->details_count;
+                    @endphp
+                    <div class="card shadow-md" style="display:flex;flex-direction:column">
+                        <div class="card-body" style="padding:1.1rem 1.25rem;display:flex;flex-direction:column;gap:.75rem;flex:1">
+                            <div style="display:flex;align-items:flex-start;gap:.85rem">
+                                <div style="width:2.75rem;height:2.75rem;flex-shrink:0;border-radius:.75rem;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,{{ $navy }},{{ $green }})"><i class="ti ti-users-group" style="font-size:1.4rem"></i></div>
+                                <div style="min-width:0;flex:1">
+                                    <div class="text-dark dark:text-white" style="font-weight:700;line-height:1.25;overflow-wrap:anywhere">{{ $group->title }}</div>
+                                    <div class="text-muted dark:text-darklink" style="font-size:.78rem;margin-top:.15rem">{{ $people }} {{ $people === 1 ? 'person' : 'people' }}</div>
+                                </div>
+                            </div>
+
+                            <div style="display:flex;align-items:center;gap:.5rem;font-size:.85rem">
+                                @if($leaderName)
+                                    <span style="width:1.6rem;height:1.6rem;flex-shrink:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;color:#fff;background:{{ $navy }}">{{ mb_strtoupper(mb_substr($leaderName, 0, 1)) }}</span>
+                                    <span class="text-dark dark:text-white" style="min-width:0;overflow-wrap:anywhere"><span class="text-muted dark:text-darklink">Leader</span> &middot; <strong style="font-weight:600">{{ $leaderName }}</strong></span>
+                                @else
+                                    <span style="padding:.1rem .6rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#fef3c7;color:#92400e">No leader yet</span>
+                                @endif
+                            </div>
+
+                            @if(filled($group->description))
+                                <p class="text-muted dark:text-darklink" style="margin:0;font-size:.82rem;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ $group->description }}</p>
+                            @endif
+
+                            <div style="margin-top:auto;padding-top:.5rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;border-top:1px solid #f3f4f6">
+                                <x-admin.action :href="route('company-group.edit', $group->id)" variant="primary">Edit group</x-admin.action>
+                                <form method="POST" action="{{ route('company-group.destroy', $group->id) }}" onsubmit="return confirm('Delete the group {{ e(addslashes($group->title)) }}? Its members stay in the company.')" style="margin:0">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" style="padding:.4rem .6rem;border:0;background:transparent;color:#b91c1c;font-size:.82rem;font-weight:600;cursor:pointer">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+
+                {{-- Always last: start a new group here --}}
+                <a href="{{ route('company-group.create', ['company' => $id]) }}" style="text-decoration:none;color:inherit;display:flex">
+                    <div style="flex:1;min-height:9rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:1.25rem;border:2px dashed #c7d2fe;border-radius:.75rem;background:#f8faff;color:#4a6fe0;font-weight:600;text-align:center">
+                        <i class="ti ti-plus" style="font-size:1.6rem"></i>
+                        {{ $groupCount === 0 ? 'Create the first group' : 'New group' }}
+                    </div>
+                </a>
+            </div>
         </section>
 
         {{-- ===== Employees ===== --}}

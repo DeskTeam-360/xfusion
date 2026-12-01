@@ -179,11 +179,11 @@ class User extends \App\Models\User implements View
     {
         return [
             ['label' => '#', 'sort' => 'ID', 'width' => '4rem'],
-            ['label' => 'Employee', 'sort' => 'user_nicename', 'width' => '16%'],
-            ['label' => 'Email', 'sort' => 'user_email', 'width' => '18%'],
-            ['label' => 'Company', 'width' => '14%'],
-            ['label' => 'Role & Keap', 'width' => '16%'],
-            ['label' => 'Actions', 'width' => '32%', 'class' => 'admin-table__col-actions'],
+            ['label' => 'Employee', 'sort' => 'user_nicename', 'width' => '20%'],
+            ['label' => 'Email', 'sort' => 'user_email', 'width' => '24%'],
+            ['label' => 'Company', 'width' => '18%'],
+            ['label' => 'Role & Keap', 'width' => '18%'],
+            ['label' => 'Actions', 'width' => '16.5rem', 'text-align' => 'right', 'class' => 'admin-table__col-actions'],
         ];
     }
 

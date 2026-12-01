@@ -21,4 +21,16 @@ class CompanyGroupController extends Controller
     {
         return view('admin.company-group.edit', compact('id'));
     }
+
+    /** Delete a group (its members are unlinked by the model) and return to its company. */
+    public function destroy(string $id)
+    {
+        $group = \App\Models\CompanyGroup::findOrFail($id);
+        $companyId = $group->company_id;
+        $title = $group->title;
+        $group->delete();
+
+        return redirect()->route('company.show-detail', $companyId)
+            ->with('swal', ['icon' => 'success', 'title' => 'The group "' . $title . '" was deleted.', 'timeout' => 5000]);
+    }
 }

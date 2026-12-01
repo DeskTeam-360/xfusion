@@ -40,7 +40,7 @@ class Company extends \App\Models\Company implements View
             ['label' => '#', 'sort' => 'id', 'width' => '7%'],
             ['label' => 'Company Info', 'sort' => 'title'],
 //            ['label' => 'Company Qrcode',],
-            ['label' => 'Action'],
+            ['label' => 'Action', 'width' => '16.5rem', 'text-align' => 'right'],
         ];
     }
 
