@@ -345,12 +345,9 @@ class User extends \App\Models\User implements View
         $items[] = ['label' => '-'];
         $items[] = ['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->ID})'"];
 
-        $editLink = ($editHref === '#' || $editHref === '')
-            ? "<a href='#' class='btn btn-primary text-nowrap pointer-events-none opacity-50'>Edit</a>"
-            : "<a href='{$editHrefSafe}' class='btn btn-primary text-nowrap'>Edit</a>";
-
         return RowMenu::html(
-            "<a href='" . htmlspecialchars($linkDetail, ENT_QUOTES, 'UTF-8') . "' class='btn btn-light-info text-nowrap'>Detail</a>" . $editLink,
+            RowMenu::button('Detail', $linkDetail, 'soft')
+            . RowMenu::button('Edit', $editHref === '' ? '#' : $editHref, 'primary', $editHref === '#' || $editHref === ''),
             $items
         );
     }

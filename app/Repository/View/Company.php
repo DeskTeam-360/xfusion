@@ -103,8 +103,8 @@ class Company extends \App\Models\Company implements View
             ['type' => 'string', 'data' => $data->id],
             ['type' => 'raw_html', 'data' => $companyInfo],
             ['type' => 'raw_html', 'text-align' => 'right', 'data' => \App\Support\RowMenu::html(
-                "<a href='" . e($link3) . "' class='btn btn-light-info text-nowrap'>Detail</a>"
-                . "<a href='" . e($link) . "' class='btn btn-primary text-nowrap'>Edit</a>",
+                \App\Support\RowMenu::button('Detail', $link3, 'soft')
+                . \App\Support\RowMenu::button('Edit', $link, 'primary'),
                 $items
             )],
         ];

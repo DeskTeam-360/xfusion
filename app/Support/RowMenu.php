@@ -12,6 +12,18 @@ namespace App\Support;
  */
 final class RowMenu
 {
+    /** One of the visible row buttons (primary = solid blue, soft = light blue), styled inline like the menu button. */
+    public static function button(string $label, string $href, string $variant = 'soft', bool $disabled = false): string
+    {
+        $look = $variant === 'primary'
+            ? 'background:#5d87ff;color:#fff'
+            : 'background:#e3ebff;color:#3b5bdb';
+        $extra = $disabled ? ';opacity:.5;pointer-events:none' : '';
+
+        return "<a href='" . htmlspecialchars($href, ENT_QUOTES, 'UTF-8') . "' style='display:inline-flex;align-items:center;flex:0 0 auto;white-space:nowrap;padding:.5rem .9rem;border-radius:.5rem;font-size:.875rem;font-weight:600;line-height:1.25;text-decoration:none;{$look}{$extra}'>"
+            . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</a>';
+    }
+
     /**
      * @param  string  $buttonsHtml  the always-visible buttons, already escaped HTML
      * @param  list<array{label: string, href?: string, attrs?: string, danger?: bool}>  $items  label is plain text;
@@ -31,11 +43,11 @@ final class RowMenu
             $hover = $danger ? '#fef2f2' : '#f3f4f6';
             $color = $danger ? '#b91c1c' : '#1f2937';
             $href = htmlspecialchars((string) ($item['href'] ?? '#'), ENT_QUOTES, 'UTF-8');
-            $label = htmlspecialchars((string) $item['label'], ENT_QUOTES, 'UTF-8');
+            $itemLabel = htmlspecialchars((string) $item['label'], ENT_QUOTES, 'UTF-8');
             $attrs = (string) ($item['attrs'] ?? '');
 
             $menu .= "<a href='{$href}' {$attrs} style='display:block;padding:.45rem .75rem;border-radius:.4rem;font-size:.85rem;color:{$color};text-decoration:none;white-space:nowrap'"
-                . " onmouseover=\"this.style.background='{$hover}'\" onmouseout=\"this.style.background=''\">{$label}</a>";
+                . " onmouseover=\"this.style.background='{$hover}'\" onmouseout=\"this.style.background=''\">{$itemLabel}</a>";
         }
 
         return "<div style='display:flex;align-items:center;justify-content:flex-end;gap:.4rem;flex-wrap:nowrap'>"
