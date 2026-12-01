@@ -1,9 +1,13 @@
 <x-admin-layout>
-    <div class="container full-container py-5">
-        <div class="w-full">
-            <livewire:form.user action="update" :company-id="$id" :data-id="$employee"/>
-{{--            <a href="{{ route('user.create') }}" class="btn btn-primary">Add Employee</a>--}}
-{{--            <livewire:table.master name="CompanyEmployee" :param1="$id"/>--}}
-        </div>
-    </div>
+    @php $company = \App\Models\Company::find($id); @endphp
+    <x-admin.page title="Edit employee"
+                  :description="'Employee of ' . ($company?->title ?? 'this company') . '.'"
+                  padded>
+        <x-slot:actions>
+            <x-admin.action :href="route('user.detail', $employee)" variant="soft">User detail</x-admin.action>
+            <x-admin.action :href="route('company.show', $id)" variant="outline">&larr; Employees</x-admin.action>
+        </x-slot:actions>
+
+        <livewire:form.user action="update" :company-id="$id" :data-id="$employee"/>
+    </x-admin.page>
 </x-admin-layout>
