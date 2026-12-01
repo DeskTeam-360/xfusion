@@ -139,6 +139,11 @@ class UserDetail extends Component
             return [];
         }
 
+        // Two queries for everything, instead of one per topic (and again per topic for every course):
+        // the page used to take over 25 seconds for a person with many completed topics.
+        self::preloadTopicCourses(array_map('intval', array_keys($topicDone)));
+        $topicsByCourse = self::publishedTopicsByCourse();
+
         $courseIds = [];
 
         foreach (array_keys($topicDone) as $topicId) {
@@ -154,7 +159,7 @@ class UserDetail extends Component
         $rows = [];
 
         foreach ($courseIds as $courseId) {
-            $fromLd = self::topicIdsForCourse($courseId);
+            $fromLd = $topicsByCourse[$courseId] ?? [];
             $fromProgress = [];
 
             foreach (array_keys($topicDone) as $tid) {
@@ -241,22 +246,72 @@ class UserDetail extends Component
         return $out;
     }
 
+    /** @var array<int, int> topic id => course id (0 = none), filled by preloadTopicCourses() */
+    private static array $topicCourseCache = [];
+
+    /** @var array<int, array<int, string>> form id => [field id => label] */
+    private static array $formLabelCache = [];
+
+    /** @var array<string, array<string, string>> "user:form" => [field key => value] of the latest active entry */
+    private static array $entryValueCache = [];
+
+    /** Look up the course of many topics in one query (chunked) and remember the answers. */
+    private static function preloadTopicCourses(array $topicIds): void
+    {
+        $topicIds = array_values(array_unique(array_filter($topicIds, static fn ($id) => $id > 0)));
+
+        foreach (array_chunk($topicIds, 1000) as $chunk) {
+            $found = WpPostMeta::query()
+                ->whereIn('post_id', $chunk)
+                ->where('meta_key', '=', 'course_id')
+                ->pluck('meta_value', 'post_id');
+
+            foreach ($chunk as $id) {
+                self::$topicCourseCache[$id] = (int) ($found[$id] ?? 0);
+            }
+        }
+    }
+
     private static function courseIdForTopic(int $topicId): int
     {
         if ($topicId < 1) {
             return 0;
         }
 
-        $row = WpPostMeta::query()
-            ->where('post_id', $topicId)
-            ->where('meta_key', '=', 'course_id')
-            ->first();
-
-        if ($row === null) {
-            return 0;
+        if (! array_key_exists($topicId, self::$topicCourseCache)) {
+            self::preloadTopicCourses([$topicId]);
         }
 
-        return (int) $row->meta_value;
+        return self::$topicCourseCache[$topicId] ?? 0;
+    }
+
+    /**
+     * Published topics of every course, in menu order: [course id => [topic id, …]].
+     * (Per course this used to scan the whole post-meta table for course_id = X.)
+     *
+     * @return array<int, list<int>>
+     */
+    private static function publishedTopicsByCourse(): array
+    {
+        $topicIds = WpPost::query()
+            ->where('post_type', '=', 'sfwd-topic')
+            ->where('post_status', '=', 'publish')
+            ->orderBy('menu_order')
+            ->pluck('ID')
+            ->map(static fn ($id) => (int) $id)
+            ->all();
+
+        self::preloadTopicCourses($topicIds);
+
+        $byCourse = [];
+        foreach ($topicIds as $id) {
+            $course = self::$topicCourseCache[$id] ?? 0;
+            if ($course > 0) {
+                $byCourse[$course][] = $id;
+            }
+        }
+
+        return $byCourse;
     }
 
     /**
@@ -466,37 +521,33 @@ class UserDetail extends Component
             return "Field #{$fieldId}";
         }
 
-        $meta = WpGfFormMeta::query()->where('form_id', $formId)->first();
+        // The form's field list is read and decoded once per form, not once per field.
+        if (! array_key_exists($formId, self::$formLabelCache)) {
+            $labels = [];
+            $meta = WpGfFormMeta::query()->where('form_id', $formId)->first();
+            $decoded = ($meta !== null && is_string($meta->display_meta) && $meta->display_meta !== '')
+                ? json_decode($meta->display_meta)
+                : null;
+            $fields = is_object($decoded) ? ($decoded->fields ?? []) : [];
 
-        if ($meta === null || ! is_string($meta->display_meta) || $meta->display_meta === '') {
-            return "Field #{$fieldId}";
-        }
-
-        $decoded = json_decode($meta->display_meta);
-
-        if (! is_object($decoded)) {
-            return "Field #{$fieldId}";
-        }
-
-        $fields = $decoded->fields ?? [];
-
-        if (! is_array($fields)) {
-            return "Field #{$fieldId}";
-        }
-
-        foreach ($fields as $field) {
-            if (! is_object($field)) {
-                continue;
-            }
-
-            if ((int) ($field->id ?? 0) === $fieldId) {
+            foreach (is_array($fields) ? $fields : [] as $field) {
+                if (! is_object($field)) {
+                    continue;
+                }
+                $id = (int) ($field->id ?? 0);
                 $label = $field->label ?? null;
-
-                return is_string($label) && $label !== '' ? $label : "Field #{$fieldId}";
+                // The first field with an id wins, as before.
+                if (! array_key_exists($id, $labels)) {
+                    $labels[$id] = is_string($label) && $label !== '' ? $label : '';
+                }
             }
+
+            self::$formLabelCache[$formId] = $labels;
         }
 
-        return "Field #{$fieldId}";
+        $label = self::$formLabelCache[$formId][$fieldId] ?? '';
+
+        return $label !== '' ? $label : "Field #{$fieldId}";
     }
 
     private static function latestEntryFieldValue(int $userId, int $formId, int $fieldId): ?string
@@ -505,32 +556,36 @@ class UserDetail extends Component
             return null;
         }
 
-        $entry = WpGfEntry::query()
-            ->where('created_by', $userId)
-            ->where('form_id', $formId)
-            ->whereIn('status', ['active', 'Active', 'ACTIVE'])
-            ->orderByDesc('id')
-            ->first();
+        // The latest entry and all its values are read once per form, not once per field.
+        $cacheKey = $userId.':'.$formId;
+        if (! array_key_exists($cacheKey, self::$entryValueCache)) {
+            $values = [];
+            $entry = WpGfEntry::query()
+                ->where('created_by', $userId)
+                ->where('form_id', $formId)
+                ->whereIn('status', ['active', 'Active', 'ACTIVE'])
+                ->orderByDesc('id')
+                ->first();
 
-        if ($entry === null) {
-            return null;
-        }
+            if ($entry !== null) {
+                $metas = WpGfEntryMeta::query()
+                    ->where('entry_id', $entry->id)
+                    ->where('form_id', $formId)
+                    ->get();
 
-        $fieldKey = (string) $fieldId;
-
-        $metas = WpGfEntryMeta::query()
-            ->where('entry_id', $entry->id)
-            ->where('form_id', $formId)
-            ->get();
-
-        foreach ($metas as $m) {
-            $k = explode('.', (string) $m->meta_key)[0] ?? '';
-            if ($k === $fieldKey) {
-                return (string) $m->meta_value;
+                foreach ($metas as $m) {
+                    $k = explode('.', (string) $m->meta_key)[0] ?? '';
+                    // The first value of a field wins, as before.
+                    if (! array_key_exists($k, $values)) {
+                        $values[$k] = (string) $m->meta_value;
+                    }
+                }
             }
+
+            self::$entryValueCache[$cacheKey] = $values;
         }
 
-        return null;
+        return self::$entryValueCache[$cacheKey][(string) $fieldId] ?? null;
     }
 
     private static function displayScoreValue(?string $raw): string
