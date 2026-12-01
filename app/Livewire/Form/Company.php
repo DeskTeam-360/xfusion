@@ -95,7 +95,7 @@ class Company extends Component
     public function mount()
     {
         if ($this->dataId) {
-            $data = \App\Models\Company::find($this->dataId);
+            $data = \App\Models\Company::findOrFail($this->dataId); // unknown id: 404, not a 500
             $this->user_id = (int)$data->user_id;
             $this->title = $data->title;
             $this->slug = $data->slug;

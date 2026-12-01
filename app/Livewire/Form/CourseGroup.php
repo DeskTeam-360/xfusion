@@ -41,7 +41,7 @@ public $courseLists;
         }
 
         if($this->dataId!=null){
-            $data = \App\Models\CourseGroup::find($this->dataId);
+            $data = \App\Models\CourseGroup::findOrFail($this->dataId); // unknown id: 404, not a 500
             $this->courseLists=$data->courseGroupDetails->pluck('course_list_id')->toArray();
 //            dd($this->courseLists);
             $this->title = $data->title;

@@ -29,7 +29,7 @@ class ScheduleGenerate extends Component
             $this->optionCourseList[] =['value'=>$item->id,'title'=>"$item->page_title - $item->course_title"];
         }
         if ($this->dataId!=null){
-            $data = CourseScheduleGenerate::find($this->dataId);
+            $data = CourseScheduleGenerate::findOrFail($this->dataId);
             $this->course_list_id = $data->course_list_id;
             $this->course_list_parent_id = $data->course_list_parent_id;
             $this->week = $data->week;

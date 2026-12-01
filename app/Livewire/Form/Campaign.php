@@ -41,7 +41,7 @@ class Campaign extends Component
     public function mount()
     {
         if ($this->dataId) {
-            $mounted = \App\Models\Campaign::find($this->dataId);
+            $mounted = \App\Models\Campaign::findOrFail($this->dataId); // unknown id: 404, not a 500
             $this->users = explode(", ", $mounted->users);
             $this->tags = explode(", ", $mounted->tags);
 //            $this->status = $mounted->status;

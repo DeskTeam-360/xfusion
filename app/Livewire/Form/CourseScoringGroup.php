@@ -196,6 +196,22 @@ class CourseScoringGroup extends Component
             return self::$gfFieldsCache[$formId];
         }
 
+        // Reading and decoding a form's whole definition (hundreds of KB of JSON) once per form and per
+        // request made the edit page take ~9 s. The small field list is kept for a day and replaced as soon
+        // as Gravity Forms saves the form (its date_updated changes, so the key changes).
+        $version = (string) WpGfForm::query()->where('id', $formId)->value('date_updated');
+        $fields = \Illuminate\Support\Facades\Cache::remember(
+            'gf.input_fields.'.$formId.'.'.md5($version),
+            86400,
+            fn () => self::computeGfInputFields($formId)
+        );
+
+        return self::$gfFieldsCache[$formId] = $fields;
+    }
+
+    /** @return list<array{id: int, label: string, admin_label: string, type: string}> */
+    private static function computeGfInputFields(int $formId): array
+    {
         /** @var WpGfFormMeta|null $meta */
         $meta = WpGfFormMeta::query()->where('form_id', $formId)->first();
         if ($meta === null) {
@@ -238,8 +254,6 @@ class CourseScoringGroup extends Component
                 'type' => $type,
             ];
         }
-
-        self::$gfFieldsCache[$formId] = $out;
 
         return $out;
     }

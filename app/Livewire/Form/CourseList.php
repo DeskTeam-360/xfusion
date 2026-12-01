@@ -96,7 +96,7 @@ class CourseList extends Component
         }
 
         if ($this->dataId != null) {
-            $data = \App\Models\CourseList::find($this->dataId);
+            $data = \App\Models\CourseList::findOrFail($this->dataId); // unknown id: 404, not a 500
             $this->url = $data->url;
             $this->pageTitle = $data->page_title;
             $this->courseTitle = $data->course_title;

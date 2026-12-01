@@ -32,7 +32,7 @@ class CourseList extends \App\Models\CourseList implements View
         return [
             ['label' => '#', 'sort' => 'id', 'width' => '7%'],
             ['label' => 'Course Info', 'sort' => 'course_title'],
-            ['label' => 'User finished', 'sort' => 'form_id'],
+            ['label' => 'User finished', 'sort' => 'wp_gf_form_id'],
 //            ['label' => 'Link', 'sort' => 'url'],
             ['label' => 'Action'],
         ];
