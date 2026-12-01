@@ -10,6 +10,11 @@
  * to run when the table/columns are missing.
  */
 return [
+    // The WordPress plugin version this Laravel code expects (Admin > System check compares it with the
+    // version the plugin reports). Bump it together with the plugin's XFUSION_PLUGIN_VERSION when Laravel
+    // starts depending on something new in the plugin.
+    'plugin_version' => '1.3.0',
+
     // ---- Used by the Laravel app (models). Models on the 'wordpress' connection are listed with their wp_ prefix. ----
     // Not listed: the activity log (WpViewAllLog) — it declares no table name, so its real name is unknown here.
     'laravel' => [

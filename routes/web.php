@@ -428,6 +428,9 @@ Route::middleware(['auth',],)->group(function () {
         'index',
     ],)->name('ai-generations.index',);
 
+    // Plugin version, pending migrations, required tables (WordPress administrators only; checked in the controller).
+    Route::get('system-check', [\App\Http\Controllers\Admin\SystemCheckController::class, 'index'])->name('system-check.index');
+
     // Company subdomains: in use / missing / unused (WordPress administrators only; checked in the controller).
     Route::get('domains', [DomainController::class, 'index'])->name('domains.index');
     Route::post('domains/{slug}/create', [DomainController::class, 'create'])->where('slug', '[a-z0-9-]+')->name('domains.create');
