@@ -111,9 +111,13 @@ cost_usd, tokens_used, inserted_at
 
 ---
 
-## Database — Yang Perlu Dibuat (FUSION Components)
+## Database — FUSION Components (SUDAH ADA)
 
-Belum ada tabel untuk ARP, QBR, 1-on-1, 360, ARR. Perlu dibuat via Laravel Migration dengan prefix `wp_fusion_`:
+Semua tabel di bawah sudah dibuat; daftar lengkap dan terbarunya ada di `config/fusion_schema.php`
+(diperiksa oleh *Tools → FUSION Schema Check* di WordPress). Selain daftar di bawah, ada juga:
+`wp_fusion_arp_versions`, `wp_fusion_arp_kpis`, `wp_fusion_qbr_decisions`, `wp_fusion_qbr_kpis`,
+`wp_fusion_360_conversation_agreements`, `wp_fusion_arr_executive_reflections`.
+Daftar rancangan awal (prefix `wp_fusion_`):
 
 ### ARP
 ```
@@ -166,9 +170,19 @@ wp_fusion_arr_ai_syntheses            ← JSON AI Strategic Renewal Synthesis
 
 ### Cross-cutting
 ```
-wp_fusion_evidence_log               ← PENTING: Log semua evidence events
-                                        (source_type, source_id, event_type, user_id, behavioral_driver, cor_capability, evidence_date)
+wp_fusion_evidence_log               ← Log evidence events (model FusionEvidenceLog)
+                                        (source_type, source_id, event_type, user_id, behavioral_driver, cor_capability, evidence_date, metadata)
 ```
+
+**Kenyataan evidence log (audit Des 2026):**
+- Log ini hanya **ditulis**, belum ada yang membacanya. Evidence untuk QBR/360/ARR dikumpulkan langsung dari
+  tabel sumber oleh `QbrEvidenceService`, `IrrEvidenceService`, `ArrEvidenceService` (snapshot), bukan dari log.
+- Yang menulis: ARP (published, archived, ai_readiness_review_generated; `ArpEvidenceService`) dan
+  QBR (published, archived; langsung di `QbrController`).
+- Konstanta event QBR `qbr_ai_assessment_generated`, `qbr_ai_synthesis_generated`, `qbr_commitment_completed`
+  sudah didefinisikan tetapi belum dipakai. 1-on-1, IRR (360) dan ARR belum menulis apa pun ke log.
+- Kolom `behavioral_driver` dan `cor_capability` belum pernah diisi.
+- Kalau log ini mau jadi sumber evidence, tulis event di komponen yang kosong dulu, baru ubah evidence service membacanya.
 
 ---
 
@@ -218,7 +232,11 @@ WordPress Gravity Forms
 
 > Dokumen sumber ada di folder `xfusion` (Downloads): 15 file .docx. Upload via WordPress → XFusion Knowledge CPT → assign category → auto-sync ke ChromaDB.
 
-### Endpoint AI Yang Perlu Dibuat di Xfusion-llm
+### Endpoint AI di Xfusion-llm (SUDAH ADA; daftar ini adalah rancangan awal)
+Endpoint yang ada: `/api/v1/one-on-one/{meeting-brief,meeting-synthesis}`, `/qbr/{assessment,synthesis}`,
+`/360/{development-assessment,development-synthesis}`, `/arp/readiness-review`,
+`/arr/{annual-assessment,strategic-renewal-synthesis}`. (Nama QBR berbeda dari rancangan: `assessment`/`synthesis`.)
+Rancangan awal:
 ```
 POST /api/v1/one-on-one/meeting-brief       ← AI Meeting Brief sebelum 1-on-1
 POST /api/v1/one-on-one/meeting-synthesis   ← AI synthesis setelah 1-on-1
@@ -322,6 +340,13 @@ GET   /api/v1/course-groups                    ← Course group list
 ---
 
 ## Prioritas Pengembangan Selanjutnya
+
+> **Status (Des 2026):** Fase 1–6 sudah dibangun: tabel, controller API Laravel (`ArpController`, `QbrController`,
+> `OneOnOneController`, `IrrController`, `ArrController`), endpoint Xfusion-llm, dan wizard WordPress
+> (`includes/annual-readiness-plan`, `quarterly-business-review`, `one-on-one-wizard`, `individual-readiness-review`,
+> `annual-readiness-review`) berikut halaman admin. Sisa yang nyata: Fase 7 (dashboard Individual/Leader/Executive; tidak ditemukan implementasinya, hanya disebut di langkah publish), pemakaian evidence log
+> (lihat bagian Cross-cutting), dan pekerjaan sebelum rilis (lihat `plugin CHANGELOG.md`, bagian *Known / before going live*).
+> Daftar fase di bawah adalah rencana awal, disimpan sebagai riwayat.
 
 ### Fase 1 — Fondasi Database (lakukan dulu)
 1. Buat migration untuk `wp_fusion_evidence_log`
