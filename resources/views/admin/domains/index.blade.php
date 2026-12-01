@@ -114,22 +114,22 @@
                                     <td style="text-align:right">
                                         <div style="display:inline-flex;gap:.4rem;justify-content:flex-end;flex-wrap:wrap">
                                             @if($row['status'] === 'missing')
-                                                <form method="post" action="{{ route('domains.create', $row['slug']) }}">
+                                                <form method="post" action="{{ route('domains.create', $row['slug']) }}" data-busy="Creating…">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-primary btn-sm">Create</button>
+                                                    <button type="submit" class="xf-act xf-act--primary">Create</button>
                                                 </form>
                                             @endif
                                             @if(in_array($row['status'], ['in_use', 'unused'], true))
-                                                <form method="post" action="{{ route('domains.check', $row['slug']) }}">
+                                                <form method="post" action="{{ route('domains.check', $row['slug']) }}" data-busy="Checking…">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-sm">Re-check</button>
+                                                    <button type="submit" class="xf-act xf-act--soft">Re-check</button>
                                                 </form>
                                             @endif
                                             @if($row['status'] === 'unused' && $canRemove)
-                                                <form method="post" action="{{ route('domains.remove', $row['slug']) }}"
+                                                <form method="post" action="{{ route('domains.remove', $row['slug']) }}" data-busy="Removing…"
                                                       onsubmit="return confirm('Remove {{ $row['fqdn'] }} from cPanel? Nothing uses it.')">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-error btn-sm">Remove</button>
+                                                    <button type="submit" class="xf-act xf-act--danger">Remove</button>
                                                 </form>
                                             @endif
                                             @if(in_array($row['status'], ['system', 'unknown'], true))
@@ -155,4 +155,49 @@
             </p>
         @endif
     </div>
+
+    <style>
+        .xf-act { display:inline-flex; align-items:center; gap:.45rem; padding:.4rem .85rem; border:0; border-radius:.5rem; font-size:.82rem; font-weight:600; line-height:1.25; white-space:nowrap; cursor:pointer; transition:opacity .15s, background-color .15s; }
+        .xf-act--primary { background:#5d87ff; color:#fff; }
+        .xf-act--soft { background:#e3ebff; color:#3b5bdb; }
+        .xf-act--danger { background:#fee2e2; color:#b91c1c; }
+        .xf-act[disabled] { cursor:progress; }
+        .xf-spin { width:.9rem; height:.9rem; border-radius:999px; border:2px solid currentColor; border-right-color:transparent; animation:xf-spin .7s linear infinite; }
+        @keyframes xf-spin { to { transform:rotate(360deg); } }
+        /* While one domain is being worked on, the rest of the table waits. */
+        .xf-table-busy tbody tr:not(.xf-row-busy) { opacity:.45; pointer-events:none; transition:opacity .2s; }
+        .xf-table-busy .xf-row-busy { background:#f0f5ff; }
+        .xf-checklist-busy { color:#6b7280; font-style:italic; }
+        @media (prefers-reduced-motion: reduce) { .xf-spin { animation-duration:1.6s; } }
+    </style>
+    <script>
+        // Re-check / Create / Remove take seconds (DNS, a TLS handshake, cPanel). Show that something is
+        // happening right away, and make a second click impossible until the page comes back.
+        document.querySelectorAll('form[data-busy]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (form.dataset.sent === '1') { event.preventDefault(); return; }
+                // The Remove form asks "are you sure?" first; if that was cancelled, nothing is sent: stay as is.
+                if (event.defaultPrevented) { return; }
+                form.dataset.sent = '1';
+
+                var table = form.closest('table');
+                var row = form.closest('tr');
+                if (table) { table.classList.add('xf-table-busy'); }
+                if (row) {
+                    row.classList.add('xf-row-busy');
+                    var checklist = row.children[5];
+                    if (checklist) { checklist.innerHTML = '<span class="xf-checklist-busy">Checking DNS, certificate and the site…</span>'; }
+                }
+
+                document.querySelectorAll('.xf-act').forEach(function (b) { b.disabled = true; });
+                var button = form.querySelector('button[type=submit]');
+                if (button) {
+                    button.innerHTML = '<span class="xf-spin" aria-hidden="true"></span>' + form.dataset.busy;
+                    button.setAttribute('aria-busy', 'true');
+                }
+            });
+        });
+        // The back button must not bring the page back frozen in its busy state.
+        window.addEventListener('pageshow', function (e) { if (e.persisted) { location.reload(); } });
+    </script>
 </x-admin-layout>
