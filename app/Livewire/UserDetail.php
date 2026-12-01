@@ -432,29 +432,11 @@ class UserDetail extends Component
                 continue;
             }
 
-            $rows = [];
+            $rows = self::detailRows($group->details, $userId, $formLabels);
             $numericValues = [];
-
-            foreach ($group->details as $detail) {
-                $formId = (int) $detail->form_id;
-                $fieldId = (int) $detail->field_id;
-
-                $formTitle = self::formTitleCached($formId, $formLabels);
-                $fieldLabel = self::gfFieldLabel($formId, $fieldId);
-
-                $raw = self::latestEntryFieldValue($userId, $formId, $fieldId);
-                $display = self::displayScoreValue($raw);
-                $num = self::parseNumericScore($raw);
-
-                $rows[] = [
-                    'form_title' => $formTitle,
-                    'field_label' => $fieldLabel,
-                    'value' => $display,
-                    'numeric' => $num,
-                ];
-
-                if ($num !== null) {
-                    $numericValues[] = $num;
+            foreach ($rows as $row) {
+                if ($row['numeric'] !== null) {
+                    $numericValues[] = $row['numeric'];
                 }
             }
 
@@ -488,11 +470,65 @@ class UserDetail extends Component
                 'gauge_zone_label' => $zone['label'],
                 'total_fields' => $totalFields,
                 'responses_answered' => $responsesAnswered,
-                'rows' => $rows,
+                // No 'rows' here: the field-by-field table of every group came to ~22,000 rows (17 MB of page
+                // plus 4.6 MB of Livewire state). It is loaded per group when someone opens it (rowsFor()).
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * The field-by-field table of one scoring group, built when it is opened.
+     *
+     * @return list<array{form_title: string, field_label: string, value: string, numeric: float|null}>
+     */
+    public function rowsFor(int $groupId): array
+    {
+        $group = CourseScoringGroupModel::query()->with('details')->find($groupId);
+        if ($group === null) {
+            return [];
+        }
+
+        $formLabels = [];
+
+        return self::detailRows($group->details, $this->userId, $formLabels);
+    }
+
+    /**
+     * @param  iterable<CourseScoringGroupDetail>  $details
+     * @param  array<int, string>  $formLabels
+     * @return list<array{form_title: string, field_label: string, value: string, numeric: float|null}>
+     */
+    private static function detailRows(iterable $details, int $userId, array &$formLabels): array
+    {
+        $rows = [];
+
+        foreach ($details as $detail) {
+            $formId = (int) $detail->form_id;
+            $fieldId = (int) $detail->field_id;
+
+            $raw = self::latestEntryFieldValue($userId, $formId, $fieldId);
+
+            $rows[] = [
+                'form_title' => self::formTitleCached($formId, $formLabels),
+                'field_label' => self::gfFieldLabel($formId, $fieldId),
+                'value' => self::displayScoreValue($raw),
+                'numeric' => self::parseNumericScore($raw),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** Group ids whose field table is open. @var list<int> */
+    public array $openGroups = [];
+
+    public function toggleGroup(int $groupId): void
+    {
+        $this->openGroups = in_array($groupId, $this->openGroups, true)
+            ? array_values(array_diff($this->openGroups, [$groupId]))
+            : array_merge($this->openGroups, [$groupId]);
     }
 
     /**

@@ -181,26 +181,33 @@
                             @if (! empty($group['description']))
                                 <p class="text-sm text-base-content/70 mb-3">{{ $group['description'] }}</p>
                             @endif
-                            <div class="overflow-x-auto">
-                                <table class="table table-zebra table-sm" style="width: 100%;">
-                                    <thead>
-                                        <tr>
-                                            <th style="text-align: left;">Form</th>
-                                            <th style="text-align: left;">Field</th>
-                                            <th style="text-align: left;">Value</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach ($group['rows'] as $r)
+                            @php $isOpen = in_array($group['id'], $openGroups, true); @endphp
+                            <button type="button" wire:click="toggleGroup({{ $group['id'] }})" wire:loading.attr="disabled"
+                                    class="btn btn-light-primary text-nowrap" style="margin-bottom:.75rem">
+                                {{ $isOpen ? 'Hide' : 'Show' }} the {{ number_format($group['total_fields']) }} fields
+                            </button>
+                            @if ($isOpen)
+                                <div class="overflow-x-auto">
+                                    <table class="table table-zebra table-sm" style="width: 100%;">
+                                        <thead>
                                             <tr>
-                                                <td class="text-sm">{{ $r['form_title'] }}</td>
-                                                <td class="text-sm">{{ $r['field_label'] }}</td>
-                                                <td class="text-sm">{{ $r['value'] }}</td>
+                                                <th style="text-align: left;">Form</th>
+                                                <th style="text-align: left;">Field</th>
+                                                <th style="text-align: left;">Value</th>
                                             </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($this->rowsFor($group['id']) as $r)
+                                                <tr>
+                                                    <td class="text-sm">{{ $r['form_title'] }}</td>
+                                                    <td class="text-sm">{{ $r['field_label'] }}</td>
+                                                    <td class="text-sm">{{ $r['value'] }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
                         </div>
                     @endforeach
                 </div>
