@@ -38,7 +38,7 @@ class XfusionKnowledgeTable extends XfusionKnowledge implements View
         return [
             ['label' => '#', 'sort' => 'ID', 'width' => '7%'],
             ['label' => 'Title', 'sort' => 'post_title'],
-            ['label' => 'Category', 'sort' => 'post_title'],
+            ['label' => 'Category'], // not sortable: it used to sort by title, which looked like a broken sort
             ['label' => 'Status'],
             ['label' => 'LLM sync'],
             ['label' => 'Actions', 'text-align' => 'center'],

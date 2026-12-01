@@ -28,6 +28,8 @@ class LmsTopicSearch extends Component
         if ($keywords === []) {
             return;
         }
+        // Every word is one more look-through of the search index of all topics (8 words took 7 s): use the first 5.
+        $keywords = array_slice($keywords, 0, 5);
 
         $query = WpPost::query()
             ->where('post_type', 'sfwd-topic')
