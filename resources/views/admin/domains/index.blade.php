@@ -26,8 +26,9 @@
                     ['In use', $overview['counts']['in_use'], '#166534', '#dcfce7'],
                     ['Missing', $overview['counts']['missing'], '#92400e', '#fef3c7'],
                     ['Unused', $overview['counts']['unused'], '#991b1b', '#fee2e2'],
+                    ['Need a certificate', collect($overview['rows'])->filter(fn ($r) => $r['status'] === 'in_use' && in_array($r['ssl'], ['none', 'self-signed', 'expired', 'expiring'], true))->count(), '#92400e', '#fef3c7'],
                 ] as [$label, $count, $ink, $bg])
-                    <div class="lg:col-span-4 md:col-span-4 sm:col-span-12 col-span-12">
+                    <div class="lg:col-span-3 md:col-span-6 sm:col-span-12 col-span-12">
                         <div class="card shadow-md h-full">
                             <div class="card-body py-4 flex items-center gap-3">
                                 <span style="display:inline-block;min-width:2.5rem;text-align:center;padding:.25rem .7rem;border-radius:999px;font-weight:700;background:{{ $bg }};color:{{ $ink }}">{{ $count }}</span>
@@ -48,7 +49,8 @@
                                 <th>Employees</th>
                                 <th>State</th>
                                 <th>Certificate</th>
-                                <th style="width:9rem; text-align:right">Action</th>
+                                <th>Checklist</th>
+                                <th style="width:11rem; text-align:right">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -88,31 +90,57 @@
                                     <td>
                                         @if($sslBadge)
                                             <span style="display:inline-block;padding:.15rem .65rem;border-radius:999px;font-size:.8rem;font-weight:600;background:{{ $sslBadge[1] }};color:{{ $sslBadge[2] }}">{{ $sslBadge[0] }}</span>
-                                            @if($row['ssl_expires'])<div class="text-muted text-xs">until {{ $row['ssl_expires'] }}</div>@endif
+                                            @if($row['ssl_expires'])
+                                                @php $daysLeft = (int) floor((strtotime($row['ssl_expires']) - time()) / 86400); @endphp
+                                                <div class="text-muted text-xs">until {{ $row['ssl_expires'] }}@if($daysLeft >= 0) ({{ $daysLeft }} {{ \Illuminate\Support\Str::plural('day', $daysLeft) }} left)@endif</div>
+                                            @endif
                                         @else
                                             <span class="text-muted">—</span>
                                         @endif
                                     </td>
-                                    <td style="text-align:right">
-                                        @if($row['status'] === 'missing')
-                                            <form method="post" action="{{ route('domains.create', $row['slug']) }}">
-                                                @csrf
-                                                <button type="submit" class="btn btn-primary btn-sm">Create</button>
-                                            </form>
-                                        @elseif($row['status'] === 'unused' && $canRemove)
-                                            <form method="post" action="{{ route('domains.remove', $row['slug']) }}"
-                                                  onsubmit="return confirm('Remove {{ $row['fqdn'] }} from cPanel? Nothing uses it.')">
-                                                @csrf
-                                                <button type="submit" class="btn btn-error btn-sm">Remove</button>
-                                            </form>
+                                    <td style="font-size:.8rem;line-height:1.5">
+                                        @if($row['status'] === 'missing' || $row['status'] === 'unknown')
+                                            <span class="text-muted">1. Create the subdomain</span>
+                                        @elseif(! empty($row['health']))
+                                            @foreach(['dns' => 'Name resolves', 'tls' => 'Certificate trusted', 'http' => 'Site answers'] as $key => $label)
+                                                @php $step = $row['health']['steps'][$key] ?? null; @endphp
+                                                <div title="{{ $step['note'] ?? '' }}" style="color:{{ ($step['ok'] ?? false) ? '#166534' : '#991b1b' }}">{{ ($step['ok'] ?? false) ? '✓' : '✗' }} {{ $label }}</div>
+                                            @endforeach
+                                            <div class="text-muted" style="font-size:.7rem">checked {{ \Illuminate\Support\Carbon::createFromTimestamp($row['health']['checked_at'])->diffForHumans() }}</div>
                                         @else
-                                            <span class="text-muted">—</span>
+                                            <span class="text-muted">Not checked yet — press Re-check</span>
                                         @endif
+                                    </td>
+                                    <td style="text-align:right">
+                                        <div style="display:inline-flex;gap:.4rem;justify-content:flex-end;flex-wrap:wrap">
+                                            @if($row['status'] === 'missing')
+                                                <form method="post" action="{{ route('domains.create', $row['slug']) }}">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-primary btn-sm">Create</button>
+                                                </form>
+                                            @endif
+                                            @if(in_array($row['status'], ['in_use', 'unused'], true))
+                                                <form method="post" action="{{ route('domains.check', $row['slug']) }}">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm">Re-check</button>
+                                                </form>
+                                            @endif
+                                            @if($row['status'] === 'unused' && $canRemove)
+                                                <form method="post" action="{{ route('domains.remove', $row['slug']) }}"
+                                                      onsubmit="return confirm('Remove {{ $row['fqdn'] }} from cPanel? Nothing uses it.')">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-error btn-sm">Remove</button>
+                                                </form>
+                                            @endif
+                                            @if(in_array($row['status'], ['system', 'unknown'], true))
+                                                <span class="text-muted">—</span>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-10 text-center text-muted dark:text-darklink">No company has a custom URL yet.</td>
+                                    <td colspan="7" class="py-10 text-center text-muted dark:text-darklink">No company has a custom URL yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>

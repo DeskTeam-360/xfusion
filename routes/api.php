@@ -240,6 +240,7 @@ Route::post('/next-course/', function (Request $request) {
 
     // Every form submission refreshes that person's course progress from their form entries (what the
     // "Refresh Progress" button does), so a submitted form always shows up, whatever happens below.
+    $progress = null;
     try {
         $progress = app(\App\Services\CourseProgressService::class)->refreshForUser((int) $dataEntry->created_by);
         \Illuminate\Support\Facades\Log::info("next-course: entry {$dataEntry->id}, user {$dataEntry->created_by}: {$progress['message']}; topics marked ".($progress['data']['progress_entries_updated'] ?? 0));
@@ -409,12 +410,26 @@ Route::post('/next-course/', function (Request $request) {
             }
         }    
     }
-    if (!$user) {
-        return response()->json([
-            'status' => 'error',
-            'message' => 'User not found'
-        ], 404);
-    }
+
+    // What WordPress shows on its Admin Overview ("form submissions whose progress was not recorded").
+    // Before, a form without a Keap tag ended here with a misleading "User not found" 404.
+    return response()->json([
+        'status' => ($progress['ok'] ?? false) ? 'success' : 'error',
+        'message' => $progress['message'] ?? 'The progress refresh did not run',
+        'topics_marked' => (int) ($progress['data']['progress_entries_updated'] ?? 0),
+        // found = this form's topic is in the progress; topic_missing = the form sits on a topic page that
+        // could not be matched (no such topic, or no lesson/course on it); not_a_topic_page = nothing to record.
+        'topic' => (function () use ($dataEntry) {
+            $url = (string) $dataEntry->source_url;
+            if (\App\Services\CourseProgressService::topicNameFromUrl($url) === null) {
+                return 'not_a_topic_page';
+            }
+
+            return app(\App\Services\CourseProgressService::class)->topicOfEntry($url)[2] !== null ? 'found' : 'topic_missing';
+        })(),
+        'entry_id' => (int) $dataEntry->id,
+        'user_id' => (int) $dataEntry->created_by,
+    ]);
 });
 
 Route::get('/next-course/', function (Request $request) {

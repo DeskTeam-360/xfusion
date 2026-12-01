@@ -431,6 +431,7 @@ Route::middleware(['auth',],)->group(function () {
     // Company subdomains: in use / missing / unused (WordPress administrators only; checked in the controller).
     Route::get('domains', [DomainController::class, 'index'])->name('domains.index');
     Route::post('domains/{slug}/create', [DomainController::class, 'create'])->where('slug', '[a-z0-9-]+')->name('domains.create');
+    Route::post('domains/{slug}/check', [DomainController::class, 'check'])->where('slug', '[a-z0-9-]+')->name('domains.check');
     Route::post('domains/{slug}/remove', [DomainController::class, 'remove'])->where('slug', '[a-z0-9-]+')->name('domains.remove');
 
     Route::get('company/{id}/activity/{type}', [
