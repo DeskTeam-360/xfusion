@@ -80,7 +80,7 @@ class CourseScoringGroupTable extends \App\Models\CourseScoringGroup implements 
             ['label' => 'Description', 'sort' => 'description'],
             ['label' => 'Forms', 'text-align' => 'center', 'width' => '8%'],
             ['label' => 'Questions', 'text-align' => 'center', 'width' => '10%'],
-            ['label' => 'Actions', 'text-align' => 'center'],
+            ['label' => 'Actions', 'width' => '12.5rem', 'text-align' => 'right'],
         ];
     }
 
@@ -113,11 +113,10 @@ class CourseScoringGroupTable extends \App\Models\CourseScoringGroup implements 
                 'data' => "<span class='tabular-nums font-medium text-dark dark:text-white' title='{$questionsCount} connected field(s)'>{$questionsCount}</span>"
                     . "<span class='ms-1 text-xs text-muted dark:text-darklink'>{$questionsLabel}</span>",
             ],
-            ['type' => 'raw_html', 'text-align' => 'center', 'class' => 'admin-table__cell-actions', 'data' => "
-<div class='admin-table-actions justify-center'>
-<a href='{$linkEdit}' class='btn btn-primary'>Edit</a>
-<button type='button' wire:click='deleteItem({$data->id})' class='btn btn-error'>Delete</button>
-</div>"],
+            ['type' => 'raw_html', 'text-align' => 'right', 'data' => \App\Support\RowMenu::html(
+                \App\Support\RowMenu::button('Edit', $linkEdit, 'primary'),
+                [['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->id})'"]]
+            )],
         ];
     }
 

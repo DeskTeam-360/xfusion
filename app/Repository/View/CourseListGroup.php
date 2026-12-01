@@ -33,7 +33,7 @@ class CourseListGroup extends \App\Models\CourseGroup implements View
             ['label' => '#', 'sort' => 'id', 'width' => '7%'],
             ['label' => 'Group title', 'sort' => 'title'],
             ['label' => 'Group sub title', 'sort' => 'sub_title'],
-            ['label' => 'Action'],
+            ['label' => 'Actions', 'width' => '12.5rem', 'text-align' => 'right'],
         ];
     }
 
@@ -47,12 +47,10 @@ class CourseListGroup extends \App\Models\CourseGroup implements View
             ['type' => 'string', 'data' => $data->title],
             ['type' => 'string', 'data' => $data->sub_title],
 
-            ['type' => 'raw_html','text-align'=>'center', 'data' => "
-<div class='flex gap-1'>
-<button href='#' wire:click='deleteItem($data->id)' class='btn btn-error'>Delete</button>
-<a href='$link' class='btn btn-primary'>Edit</a>
-<a href='$link2' class='btn btn-secondary'>Show</a>
-</div>"],
+            ['type' => 'raw_html', 'text-align' => 'right', 'data' => \App\Support\RowMenu::html(
+                \App\Support\RowMenu::button('Show', $link2, 'soft') . \App\Support\RowMenu::button('Edit', $link, 'primary'),
+                [['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->id})'"]]
+            )],
 
         ];
     }

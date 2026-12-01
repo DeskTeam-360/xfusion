@@ -5,23 +5,23 @@
                 <h1 class="text-2xl font-semibold text-dark dark:text-white">AI Generations</h1>
                 <p class="mt-1 max-w-3xl text-sm text-muted dark:text-darklink">Every AI Assessment/Synthesis/Brief generated across ARP, QBR, ARR, IRR, and 1-on-1 — newest first.</p>
             </div>
-            <form method="get" class="flex flex-wrap items-center gap-2">
-                <select name="module" class="admin-data-table__control" onchange="this.form.submit()">
+            <form method="get" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem">
+                <select name="module" class="admin-data-table__control" style="width:auto;min-width:9rem" onchange="this.form.submit()">
                     <option value="">All modules</option>
                     @foreach(['QBR', 'ARP', 'ARR', 'IRR', '1-on-1'] as $m)
                         <option value="{{ $m }}" @selected($module === $m)>{{ $m }}</option>
                     @endforeach
                 </select>
-                <select name="company" class="admin-data-table__control" onchange="this.form.submit()">
+                <select name="company" class="admin-data-table__control" style="width:auto;min-width:9rem" onchange="this.form.submit()">
                     <option value="">All companies</option>
                     @foreach($companies as $c)
                         <option value="{{ $c }}" @selected($company === $c)>{{ $c }}</option>
                     @endforeach
                 </select>
-                <input type="date" name="date_from" value="{{ $dateFrom }}" class="admin-data-table__control" title="From date" onchange="this.form.submit()">
-                <input type="date" name="date_to" value="{{ $dateTo }}" class="admin-data-table__control" title="To date" onchange="this.form.submit()">
+                <input type="date" name="date_from" value="{{ $dateFrom }}" class="admin-data-table__control" style="width:auto;min-width:9rem" title="From date" onchange="this.form.submit()">
+                <input type="date" name="date_to" value="{{ $dateTo }}" class="admin-data-table__control" style="width:auto;min-width:9rem" title="To date" onchange="this.form.submit()">
                 @if($module || $company || $dateFrom || $dateTo)
-                    <a href="{{ route('ai-generations.index') }}" class="btn btn-light-secondary">Clear</a>
+                    <a href="{{ route('ai-generations.index') }}" style="padding:.5rem .9rem;border-radius:.5rem;background:#ecf2ff;color:#4a6fe0;font-size:.875rem;font-weight:600;text-decoration:none">Clear</a>
                 @endif
             </form>
         </div>

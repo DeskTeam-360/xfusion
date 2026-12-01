@@ -31,7 +31,7 @@ class Tag extends \App\Models\Tag implements View
             ['label' => 'Name'],
             ['label' => 'Description'],
             ['label' => 'Users with tag', 'text-align'=>'center'],
-            ['label' => 'Action'],
+            ['label' => 'Actions', 'width' => '12.5rem', 'text-align' => 'right'],
         ];
     }
 
@@ -45,9 +45,7 @@ class Tag extends \App\Models\Tag implements View
             ['type' => 'string', 'data' => $data->name],
             ['type' => 'string', 'data' => $data->description],
             ['type' => 'string', 'text-align'=>'center','data' => $c],
-            ['type' => 'raw_html', 'text-align' => 'center', 'data' => "
-            <div class='flex gap-1'><span><a href='$link' class='btn btn-primary'>Show</a></span></div>
-            "],
+            ['type' => 'raw_html', 'text-align' => 'right', 'data' => "<div style='display:flex;justify-content:flex-end'>" . \App\Support\RowMenu::button('Show', $link, 'primary') . "</div>"],
         ];
     }
 }

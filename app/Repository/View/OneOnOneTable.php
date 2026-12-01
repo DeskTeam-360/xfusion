@@ -42,7 +42,7 @@ class OneOnOneTable extends \App\Models\OneOnOne implements View
             ['label' => 'Employee', 'sort' => 'employee_user_id'],
             ['label' => 'Conversations', 'text-align' => 'center', 'width' => '11%'],
             ['label' => 'Status', 'text-align' => 'center', 'width' => '10%'],
-            ['label' => 'Actions', 'text-align' => 'center'],
+            ['label' => 'Actions', 'width' => '12.5rem', 'text-align' => 'right'],
         ];
     }
 
@@ -64,11 +64,10 @@ class OneOnOneTable extends \App\Models\OneOnOne implements View
             ['type' => 'string', 'data' => $employeeName],
             ['type' => 'raw_html', 'text-align' => 'center', 'data' => "<span class='tabular-nums font-medium'>{$convCount}</span>"],
             ['type' => 'raw_html', 'text-align' => 'center', 'data' => $statusBadge],
-            ['type' => 'raw_html', 'text-align' => 'center', 'class' => 'admin-table__cell-actions', 'data' => "
-<div class='admin-table-actions justify-center'>
-<a href='{$linkEdit}' class='btn btn-primary'>Manage</a>
-<button type='button' wire:click='deleteItem({$data->id})' class='btn btn-error'>Delete</button>
-</div>"],
+            ['type' => 'raw_html', 'text-align' => 'right', 'data' => \App\Support\RowMenu::html(
+                \App\Support\RowMenu::button('Manage', $linkEdit, 'primary'),
+                [['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->id})'"]]
+            )],
         ];
     }
 }

@@ -96,10 +96,13 @@ class CompanyEmployee2 extends \App\Models\CompanyEmployee implements View
         $activityCheckButton = '';
         if ($courseCompletedCountTotal != 0) {
             $link4 = route('user.course', [$data->user_id]);
-            $activityCheckButton = "<span><a href='$link4' class='btn btn-success text-nowrap'>Activity Check</a></span>";
+            $activityCheckButton = \App\Support\RowMenu::button('Activity check', $link4, 'soft');
         }
 
-        $userInfo .= "<br><br> $activityCheckButton";
+        $userInfo = "<div style='font-size:.82rem;line-height:1.6;color:#374151'>" . $userInfo . '</div>';
+        if ($activityCheckButton !== '') {
+            $userInfo .= "<div style='margin-top:.6rem'>$activityCheckButton</div>";
+        }
 
         return [
             ['type' => 'index', 'data' => $data->id],

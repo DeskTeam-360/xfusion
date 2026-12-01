@@ -41,7 +41,7 @@ class XfusionKnowledgeTable extends XfusionKnowledge implements View
             ['label' => 'Category'], // not sortable: it used to sort by title, which looked like a broken sort
             ['label' => 'Status'],
             ['label' => 'LLM sync'],
-            ['label' => 'Actions', 'text-align' => 'center'],
+            ['label' => 'Actions', 'width' => '12.5rem', 'text-align' => 'right'],
         ];
     }
 
@@ -69,11 +69,10 @@ class XfusionKnowledgeTable extends XfusionKnowledge implements View
             ['type' => 'string', 'data' => $category],
             ['type' => 'raw_html', 'data' => $statusLabel],
             ['type' => 'raw_html', 'data' => $syncBadge],
-            ['type' => 'raw_html', 'text-align' => 'center', 'data' => "
-<div class='flex flex-wrap justify-center gap-1'>
-<a href='{$linkEdit}' class='btn btn-primary'>Edit</a>
-<button type='button' wire:click='deleteItem({$data->ID})' class='btn btn-error'>Delete</button>
-</div>"],
+            ['type' => 'raw_html', 'text-align' => 'right', 'data' => \App\Support\RowMenu::html(
+                \App\Support\RowMenu::button('Edit', $linkEdit, 'primary'),
+                [['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->ID})'"]]
+            )],
         ];
     }
 }

@@ -34,7 +34,7 @@ class CourseList extends \App\Models\CourseList implements View
             ['label' => 'Course Info', 'sort' => 'course_title'],
             ['label' => 'User finished', 'sort' => 'wp_gf_form_id'],
 //            ['label' => 'Link', 'sort' => 'url'],
-            ['label' => 'Action'],
+            ['label' => 'Actions', 'width' => '12.5rem', 'text-align' => 'right'],
         ];
     }
 
@@ -96,11 +96,10 @@ class CourseList extends \App\Models\CourseList implements View
             ['type' => 'string','data'=>$data->id],
             ['type' => 'raw_html', 'data' => $courseInfo],
             ['type' => 'string', 'data' => $userFinished.'/'.$totalUser],
-            ['type' => 'raw_html','text-align'=>'center', 'data' => "
-<div class='flex gap-1'>
-<button href='#' wire:click='deleteItem($data->id)' class='btn btn-error'>Delete</button>
-<a href='$link' class='btn btn-primary'>Edit</a>
-</div>"],
+            ['type' => 'raw_html', 'text-align' => 'right', 'data' => \App\Support\RowMenu::html(
+                \App\Support\RowMenu::button('Edit', $link, 'primary'),
+                [['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->id})'"]]
+            )],
 
         ];
     }

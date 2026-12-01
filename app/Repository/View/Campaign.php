@@ -31,7 +31,7 @@ class Campaign extends \App\Models\Campaign implements View
             ['label' => 'Users'],
             ['label' => 'Tags'],
             ['label' => 'Status'],
-            ['label' => 'Action'],
+            ['label' => 'Actions', 'width' => '12.5rem', 'text-align' => 'right'],
         ];
     }
 
@@ -87,12 +87,11 @@ class Campaign extends \App\Models\Campaign implements View
         } else {
             $result[] = [
                 'type' => 'raw_html',
-                'text-align' => 'center',
-                'data' => "
-                        <div class='flex gap-1'>
-                            <span><a href='$link' class='btn btn-primary'>Edit</a></span>
-                            <span><a href='#' wire:click='deleteItem($data->id)' class='btn btn-error'>Delete</a></span>
-                        </div>"
+                'text-align' => 'right',
+                'data' => \App\Support\RowMenu::html(
+                    \App\Support\RowMenu::button('Edit', $link, 'primary'),
+                    [['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->id})'"]]
+                ),
             ];
         }
 
