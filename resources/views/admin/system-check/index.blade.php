@@ -30,6 +30,21 @@
             </p>
         </div>
 
+        <div class="card shadow-md mb-4">
+            <div class="card-body py-4 flex items-center gap-3 flex-wrap">
+                <span class="text-lg font-semibold">System version</span>
+                @if($result['system']['version'])
+                    <span style="display:inline-block;padding:.15rem .8rem;border-radius:999px;font-weight:700;background:#e0e7ff;color:#3730a3">{{ $result['system']['version'] }}</span>
+                    @if($result['system']['updated'])
+                        <span class="text-muted text-xs">last changed {{ \Illuminate\Support\Carbon::createFromTimestamp($result['system']['updated'])->toDateString() }}</span>
+                    @endif
+                @else
+                    <span class="text-muted text-sm">not set yet</span>
+                @endif
+                <span class="text-muted text-xs">Set in WordPress: Settings &rsaquo; FUSION System Version. The whole system (WordPress, Laravel, AI service), not the plugin.</span>
+            </div>
+        </div>
+
         @if($result['ok'])
             <div class="alert alert-success mb-4" role="alert"><strong>Everything is in order.</strong></div>
         @else

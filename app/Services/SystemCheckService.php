@@ -18,6 +18,7 @@ class SystemCheckService
     /**
      * @return array{
      *   ok: bool,
+     *   system: array{version: ?string, updated: ?int},
      *   plugin: array{status: string, installed: ?string, expected: string, since: ?int},
      *   migrations: array{status: string, pending: list<string>},
      *   schema: array{ok: bool, tables: list<array<string, mixed>>}
@@ -31,10 +32,33 @@ class SystemCheckService
 
         return [
             'ok' => $plugin['status'] === 'ok' && $migrations['status'] === 'ok' && $schema['ok'],
+            'system' => $this->systemVersion(),
             'plugin' => $plugin,
             'migrations' => $migrations,
             'schema' => $schema,
         ];
+    }
+
+    /**
+     * The FUSION system version (the whole system, set by hand in WordPress: Settings > FUSION System Version),
+     * for tracking what is live. Informational: it takes no part in the ok/problem result.
+     *
+     * @return array{version: ?string, updated: ?int}
+     */
+    public function systemVersion(): array
+    {
+        try {
+            $options = DB::table('wp_options')
+                ->whereIn('option_name', ['xfusion_system_version', 'xfusion_system_version_updated'])
+                ->pluck('option_value', 'option_name');
+
+            return [
+                'version' => trim((string) ($options['xfusion_system_version'] ?? '')) ?: null,
+                'updated' => isset($options['xfusion_system_version_updated']) ? (int) $options['xfusion_system_version_updated'] : null,
+            ];
+        } catch (\Throwable $e) {
+            return ['version' => null, 'updated' => null];
+        }
     }
 
     /**
