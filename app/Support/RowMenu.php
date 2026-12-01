@@ -17,7 +17,7 @@ final class RowMenu
      * @param  list<array{label: string, href?: string, attrs?: string, danger?: bool}>  $items  label is plain text;
      *         href is a URL (escaped here); attrs is trusted extra attributes, e.g. wire:click.prevent="…"
      */
-    public static function html(string $buttonsHtml, array $items): string
+    public static function html(string $buttonsHtml, array $items, string $label = 'More'): string
     {
         $menu = '';
         foreach ($items as $item) {
@@ -42,7 +42,7 @@ final class RowMenu
             . $buttonsHtml
             . "<div x-data=\"{ open: false, top: 0, right: 0 }\" @click.outside=\"open = false\" @scroll.window=\"open = false\" @keydown.escape.window=\"open = false\" style='position:relative'>"
             . "<button type='button' class='btn btn-light-secondary text-nowrap' aria-haspopup='true' :aria-expanded=\"open\""
-            . " @click=\"open = ! open; if (open) { const r = \$el.getBoundingClientRect(); top = r.bottom + 4; right = window.innerWidth - r.right }\">More &#9662;</button>"
+            . " @click=\"open = ! open; if (open) { const r = \$el.getBoundingClientRect(); top = r.bottom + 4; right = window.innerWidth - r.right }\">" . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . " &#9662;</button>"
             . "<div x-show=\"open\" x-cloak x-transition.opacity.duration.100ms"
             // Object form on purpose: a string would replace the whole style attribute (box, border, shadow).
             . " :style=\"{ position: 'fixed', zIndex: 60, top: top + 'px', right: right + 'px' }\""

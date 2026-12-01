@@ -16,7 +16,9 @@
                 <input wire:model.live="search"
                        class="admin-data-table__control"
                        type="search"
-                       placeholder="Search...">
+                       placeholder="Search..."
+                       {{-- The theme draws type=search squarer and darker than the dropdowns next to it; match them. --}}
+                       style="-webkit-appearance:none;appearance:none;border-radius:7px;border:1px solid var(--color-border,#e5e7eb);background-color:#fff;padding:.5rem .75rem">
             </div>
         @endif
 
