@@ -241,8 +241,9 @@ document.addEventListener('livewire:init', function () {
             {{-- RPM Gauges per Course Scoring Group --}}
             @if(count($gauges) > 0)
             <div class="mb-8">
-                <h2 class="mb-4 text-base font-bold text-dark dark:text-white">Course Scoring Overview</h2>
-                <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                <h2 class="text-dark dark:text-white" style="margin:0 0 .15rem;font-size:1.1rem;font-weight:600">Course Scoring Overview</h2>
+                <p class="text-muted dark:text-darklink" style="margin:0 0 1rem;font-size:.85rem">Group average of the participants on a 0&ndash;5 scale. Red below 3, amber 3&ndash;4.5, green from 4.5.</p>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:1rem">
                     @foreach($gauges as $gauge)
                     @php
                         $needleDeg  = $gauge['needle_deg'];
@@ -253,7 +254,8 @@ document.addEventListener('livewire:init', function () {
                         $partCount  = $gauge['participant_count'];
                         $noData     = $gauge['no_data_count'];
                     @endphp
-                    <div class="flex flex-col items-center rounded-xl border border-gray-200 bg-white p-3 text-center shadow-sm dark:border-gray-700 dark:bg-darkgray">
+                    @php $zoneBg = ['#dc2626' => '#fee2e2', '#ca8a04' => '#fef3c7', '#16a34a' => '#dcfce7'][$zoneColor] ?? '#f3f4f6'; @endphp
+                    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:1rem .85rem;border:1px solid #e5e7eb;border-radius:.75rem;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04)">
                         {{-- SVG Gauge --}}
                         <svg viewBox="0 0 220 130" class="w-full max-w-[10rem]" role="img" aria-label="{{ $title }} gauge">
                             {{-- Red zone: 0→3 --}}
@@ -286,41 +288,37 @@ document.addEventListener('livewire:init', function () {
                             <circle cx="110" cy="110" r="4" fill="#ffffff"/>
                         </svg>
                         {{-- Labels --}}
-                        <h3 class="mt-1 min-h-[2.5rem] text-xs font-semibold leading-tight text-dark dark:text-white" title="{{ $title }}">{{ $title }}</h3>
-                        <p class="text-lg font-bold tabular-nums text-dark dark:text-white">
+                        <h3 title="{{ $title }}" style="margin:.5rem 0 0;font-size:.85rem;font-weight:600;line-height:1.25;color:#111827;min-height:2.1rem;display:flex;align-items:center">{{ $title }}</h3>
+                        <div style="font-size:1.6rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;color:{{ $avg !== null ? $zoneColor : '#9ca3af' }}">
                             {{ $avg !== null ? number_format($avg, 2) : '—' }}
-                        </p>
-                        <p class="text-xs font-semibold" style="color:{{ $zoneColor }}">{{ $zoneLabel }}</p>
-                        <p class="mt-1 text-[11px] text-gray-400 tabular-nums">
-                            {{ $partCount }} participant{{ $partCount !== 1 ? 's' : '' }}{{ $noData > 0 ? ', '.$noData.' no data' : '' }}
-                        </p>
-                        @if($gauge['max_member'] || $gauge['min_member'])
-                        <div class="mt-2 w-full divide-y divide-gray-100 rounded-lg border border-gray-100 text-left text-[11px] dark:divide-gray-700 dark:border-gray-700">
-                            @if($gauge['max_member'])
-                            <div class="flex items-center justify-between gap-1 px-2 py-1">
-                                <span class="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                                    <svg class="h-3 w-3 shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2l2.5 5 5.5.8-4 3.9.9 5.5L8 14.5l-4.9 2.7.9-5.5L0 7.8l5.5-.8z"/></svg>
-                                    Highest
-                                </span>
-                                <span class="truncate text-right text-gray-700 dark:text-gray-300" title="{{ $gauge['max_member']['name'] }}">
-                                    {{ $gauge['max_member']['name'] }}
-                                </span>
-                                <span class="shrink-0 font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{{ number_format($gauge['max_member']['score'], 2) }}</span>
-                            </div>
-                            @endif
-                            @if($gauge['min_member'])
-                            <div class="flex items-center justify-between gap-1 px-2 py-1">
-                                <span class="flex items-center gap-1 font-semibold text-red-500 dark:text-red-400">
-                                    <svg class="h-3 w-3 shrink-0" viewBox="0 0 16 16" fill="currentColor"><path d="M8 14l-2.5-5L0 8.2l4-3.9L3.1.8 8 3.5l4.9-2.7-.9 5.5L16 10.2l-5.5.8z"/></svg>
-                                    Lowest
-                                </span>
-                                <span class="truncate text-right text-gray-700 dark:text-gray-300" title="{{ $gauge['min_member']['name'] }}">
-                                    {{ $gauge['min_member']['name'] }}
-                                </span>
-                                <span class="shrink-0 font-bold tabular-nums text-red-500 dark:text-red-400">{{ number_format($gauge['min_member']['score'], 2) }}</span>
-                            </div>
-                            @endif
                         </div>
+                        <span style="margin-top:.25rem;padding:.1rem .6rem;border-radius:999px;font-size:.72rem;font-weight:600;background:{{ $zoneBg }};color:{{ $zoneColor }}">{{ $zoneLabel }}</span>
+                        <div style="margin-top:.5rem;font-size:.75rem;color:#6b7280">
+                            {{ $partCount }} participant{{ $partCount !== 1 ? 's' : '' }}{{ $noData > 0 ? ', '.$noData.' no data' : '' }}
+                        </div>
+                        @php
+                            $hi = $gauge['max_member'];
+                            $lo = $gauge['min_member'];
+                            // One participant is both the highest and the lowest: say it once.
+                            $single = $hi && $lo && ($hi['name'] ?? null) === ($lo['name'] ?? null) && (float) $hi['score'] === (float) $lo['score'];
+                        @endphp
+                        @if($hi || $lo)
+                            <div style="margin-top:.75rem;width:100%;border:1px solid #e5e7eb;border-radius:.6rem;overflow:hidden;text-align:left;font-size:.75rem">
+                                @if($hi)
+                                    <div style="display:flex;align-items:center;gap:.5rem;padding:.4rem .6rem;background:#f0fdf4">
+                                        <span style="flex-shrink:0;font-weight:700;color:#15803d">{{ $single ? 'Only participant' : 'Highest' }}</span>
+                                        <span title="{{ $hi['name'] }}" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:#374151">{{ $hi['name'] }}</span>
+                                        <span style="flex-shrink:0;font-weight:700;font-variant-numeric:tabular-nums;color:#15803d">{{ number_format($hi['score'], 2) }}</span>
+                                    </div>
+                                @endif
+                                @if($lo && ! $single)
+                                    <div style="display:flex;align-items:center;gap:.5rem;padding:.4rem .6rem;background:#fef2f2;border-top:1px solid #e5e7eb">
+                                        <span style="flex-shrink:0;font-weight:700;color:#b91c1c">Lowest</span>
+                                        <span title="{{ $lo['name'] }}" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:#374151">{{ $lo['name'] }}</span>
+                                        <span style="flex-shrink:0;font-weight:700;font-variant-numeric:tabular-nums;color:#b91c1c">{{ number_format($lo['score'], 2) }}</span>
+                                    </div>
+                                @endif
+                            </div>
                         @endif
                     </div>
                     @endforeach
