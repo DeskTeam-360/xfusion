@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Company;
 use App\Models\CourseScoringGroup as CourseScoringGroupModel;
+use App\Models\CourseScoringGroupDetail;
 use App\Models\User;
 use App\Models\WpGfEntry;
 use App\Models\WpGfEntryMeta;
@@ -428,11 +429,15 @@ class UserDetail extends Component
         $out = [];
 
         foreach ($groups as $group) {
-            if ($group->details->isEmpty()) {
+            // Only the fields actually connected to this group (field chosen, weight not 0), as on the
+            // Course scoring edit page ("5/6 connected"). Every field of every form is stored for each group,
+            // so counting them all gave every group the same average and the same number of answers.
+            $connected = $group->details->filter(static fn (CourseScoringGroupDetail $d): bool => $d->isConnected());
+            if ($connected->isEmpty()) {
                 continue;
             }
 
-            $rows = self::detailRows($group->details, $userId, $formLabels);
+            $rows = self::detailRows($connected, $userId, $formLabels);
             $numericValues = [];
             foreach ($rows as $row) {
                 if ($row['numeric'] !== null) {
@@ -492,7 +497,11 @@ class UserDetail extends Component
 
         $formLabels = [];
 
-        return self::detailRows($group->details, $this->userId, $formLabels);
+        return self::detailRows(
+            $group->details->filter(static fn (CourseScoringGroupDetail $d): bool => $d->isConnected()),
+            $this->userId,
+            $formLabels
+        );
     }
 
     /**
