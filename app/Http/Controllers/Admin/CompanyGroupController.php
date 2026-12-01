@@ -6,9 +6,10 @@ use App\Http\Controllers\Controller;
 
 class CompanyGroupController extends Controller
 {
+    /** Groups live inside their company now (Company detail > Groups); an old bookmark lands on the companies. */
     public function index()
     {
-        return view('admin.company-group.index');
+        return redirect()->route('company.index');
     }
 
     public function create()

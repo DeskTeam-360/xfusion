@@ -10,9 +10,13 @@ class CompanyGroupTable extends \App\Models\CompanyGroup implements View
 {
     protected $table = 'wp_company_groups';
 
+    /** Set when the table sits inside one company's page (param1 = company id): then the Company column is left out. */
+    private static ?int $withinCompany = null;
+
     public static function tableSearch($params = null): Builder
     {
         $query = $params['query'] ?? '';
+        self::$withinCompany = ! empty($params['param1']) ? (int) $params['param1'] : null;
         $groupsTable = (new static)->getTable();
         $detailsTable = (new CompanyGroupDetail)->getTable();
 
@@ -30,6 +34,10 @@ class CompanyGroupTable extends \App\Models\CompanyGroup implements View
                     ->selectRaw('COUNT(*)'),
                 'members_count'
             );
+
+        if (self::$withinCompany !== null) {
+            $q->where("{$groupsTable}.company_id", self::$withinCompany);
+        }
 
         return $query === '' || $query === null
             ? $q
@@ -49,14 +57,17 @@ class CompanyGroupTable extends \App\Models\CompanyGroup implements View
 
     public static function tableField(): array
     {
-        return [
+        $fields = [
             ['label' => '#', 'sort' => 'id', 'width' => '7%'],
             ['label' => 'Company', 'sort' => 'company_id'],
             ['label' => 'Title', 'sort' => 'title'],
             ['label' => 'Members', 'text-align' => 'center', 'width' => '9%'],
             ['label' => 'Leader'],
-            ['label' => 'Actions', 'text-align' => 'center'],
+            ['label' => 'Actions', 'text-align' => 'right'],
         ];
+
+        // Inside a company's page the company is already known.
+        return self::$withinCompany !== null ? array_values(array_filter($fields, fn ($f) => $f['label'] !== 'Company')) : $fields;
     }
 
     public static function tableData($data = null): array
@@ -71,7 +82,7 @@ class CompanyGroupTable extends \App\Models\CompanyGroup implements View
             ->filter()
             ->implode(', ');
 
-        return [
+        $cells = [
             ['type' => 'string', 'data' => $data->id],
             ['type' => 'string', 'data' => $companyTitle],
             ['type' => 'string', 'data' => $data->title],
@@ -81,11 +92,17 @@ class CompanyGroupTable extends \App\Models\CompanyGroup implements View
                 'data' => "<span class='tabular-nums font-medium text-dark dark:text-white'>{$membersCount}</span>",
             ],
             ['type' => 'string', 'data' => $leaderNames ?: '—'],
-            ['type' => 'raw_html', 'text-align' => 'center', 'class' => 'admin-table__cell-actions', 'data' => "
-<div class='admin-table-actions justify-center'>
-<a href='{$linkEdit}' class='btn btn-primary'>Edit</a>
-<button type='button' wire:click='deleteItem({$data->id})' class='btn btn-error'>Delete</button>
-</div>"],
+            ['type' => 'raw_html', 'text-align' => 'right', 'class' => 'admin-table__cell-actions', 'data' =>
+                \App\Support\RowMenu::html(
+                    \App\Support\RowMenu::button('Edit', $linkEdit, 'primary'),
+                    [['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->id})'"]]
+                )],
         ];
+
+        if (self::$withinCompany !== null) {
+            unset($cells[1]);
+        }
+
+        return array_values($cells);
     }
 }

@@ -1,14 +1,19 @@
 <x-admin-layout>
+    @php
+        $fromCompany = (int) request()->query('company', 0);
+        $company = $fromCompany > 0 ? \App\Models\Company::find($fromCompany) : null;
+    @endphp
     <x-admin.page
-        title="Company group — new"
-        description="Select a company, then save title and description. You will land on edit to add members."
+        :title="$company ? 'New group in ' . $company->title : 'New group'"
+        description="Give the group a title, then add its members on the next screen. A leader and members turn on 1-on-1 Alignment Capture in WordPress."
         padded
     >
         <x-slot:actions>
-            <a href="{{ route('company-group.index') }}" class="btn-outline-primary inline-flex items-center gap-1.5">
-                <i class="ti ti-arrow-left text-base" aria-hidden="true"></i>
-                Back to list
-            </a>
+            @if($company)
+                <x-admin.action :href="route('company.show-detail', $company->id)" variant="outline">&larr; {{ $company->title }}</x-admin.action>
+            @else
+                <x-admin.action :href="route('company.index')" variant="outline">&larr; All companies</x-admin.action>
+            @endif
         </x-slot:actions>
 
         <livewire:form.company-group/>

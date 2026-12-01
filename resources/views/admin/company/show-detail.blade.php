@@ -12,6 +12,7 @@
         $tenantUrl = filled($company->slug) ? \App\Support\WordpressPublicUrl::tenantUrl($company->slug) : null;
         $tenantBase = \App\Support\WordpressPublicUrl::tenantBase();
         $employeeCount = $company->companyEmployees()->count();
+        $groupCount = \App\Models\CompanyGroup::query()->where('company_id', $company->id)->count();
     @endphp
 
     <div class="px-5 py-5" style="display:flex;flex-direction:column;gap:1.5rem">
@@ -98,6 +99,7 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:1rem">
             @foreach([
                 ['Employees', number_format($employeeCount), 'ti-users', $navy],
+                ['Groups', number_format($groupCount), 'ti-users-group', $navy],
                 ['Courses completed', number_format($companyEmployeesEntries->count()), 'ti-circle-check', $green],
                 ['Company created', $company->created_at->format('d M Y'), 'ti-calendar-event', $navy],
             ] as [$label, $value, $icon, $accent])
@@ -138,6 +140,18 @@
                     </a>
                 @endforeach
             </div>
+        </section>
+
+        {{-- ===== Groups of this company ===== --}}
+        <section>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.75rem">
+                <div>
+                    <h2 class="text-dark dark:text-white" style="margin:0;font-size:1.1rem;font-weight:600">Groups <span style="margin-left:.3rem;padding:.1rem .6rem;border-radius:999px;font-size:.78rem;font-weight:700;background:#e0e7ff;color:#3730a3">{{ $groupCount }}</span></h2>
+                    <p class="text-muted dark:text-darklink" style="margin:.1rem 0 0;font-size:.82rem">Teams inside {{ $company->title }}. A leader and members turn on 1-on-1 Alignment Capture.</p>
+                </div>
+                <x-admin.action :href="route('company-group.create', ['company' => $id])" variant="primary">+ New group</x-admin.action>
+            </div>
+            <livewire:table.master name="CompanyGroupTable" :param1="$id" wire:key="company-groups-{{ $id }}" />
         </section>
 
         {{-- ===== Employees ===== --}}

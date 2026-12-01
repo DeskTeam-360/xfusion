@@ -104,7 +104,6 @@ class AdminLayout extends Component
                     'title' => 'Organization',
                     'lists' => [
                         ['title' => 'Companies', 'type' => 'link', 'route' => route('company.index'), 'icon' => '<i class="ti ti-building-community text-xl flex-shrink-0"></i>'],
-                        ['title' => 'Company groups', 'type' => 'link', 'route' => route('company-group.index'), 'icon' => '<i class="ti ti-users-group text-xl flex-shrink-0"></i>'],
                         ['title' => 'AI Generations', 'type' => 'link', 'route' => route('ai-generations.index'), 'icon' => '<i class="ti ti-brain text-xl flex-shrink-0"></i>'],
                         ['title' => 'Domains', 'type' => 'link', 'route' => route('domains.index'), 'icon' => '<i class="ti ti-world text-xl flex-shrink-0"></i>'],
                         ['title' => 'System check', 'type' => 'link', 'route' => route('system-check.index'), 'icon' => '<i class="ti ti-heartbeat text-xl flex-shrink-0"></i>'],

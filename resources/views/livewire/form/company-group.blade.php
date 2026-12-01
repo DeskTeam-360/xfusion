@@ -14,6 +14,11 @@
                 <div class="space-y-4">
                     <div>
                         <label class="mb-1 block text-sm font-bold text-dark dark:text-light">Company <span class="text-error">*</span></label>
+                        @if($companyLocked)
+                            <div style="padding:.55rem .85rem;border:1px solid #e5e7eb;border-radius:.5rem;background:#f9fafb;font-weight:600">
+                                {{ collect($companies)->firstWhere('id', (int) $companyId)['title'] ?? ('Company #'.$companyId) }}
+                            </div>
+                        @else
                         <select wire:model="companyId"
                                 class="form-control w-full rounded border border-border bg-white px-3 py-2 text-dark dark:bg-darkgray dark:border-darkborder dark:text-white"
                                 required>
@@ -22,6 +27,7 @@
                                 <option value="{{ $company['id'] }}">{{ $company['title'] }}</option>
                             @endforeach
                         </select>
+                        @endif
                         @error('companyId') <p class="text-error text-sm mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>

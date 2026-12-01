@@ -75,6 +75,7 @@ class Company extends \App\Models\Company implements View
             : "<div style='width:4.25rem;height:3.25rem;border-radius:.5rem;display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:700;color:#fff;background:linear-gradient(135deg,#1e2a52,#5f9a3f)'>{$initial}</div>";
 
         $employees = (int) $data->companyEmployees()->count();
+        $groups = (int) \App\Models\CompanyGroup::query()->where('company_id', $data->id)->count();
         $website = $safeCompanyUrl
             ? "<a href='{$safeCompanyUrl}' target='_blank' rel='noopener' style='color:#2563eb;overflow-wrap:anywhere'>{$safeCompanyUrl}</a>"
             : "<span style='color:#9ca3af'>No website</span>";
@@ -86,6 +87,7 @@ class Company extends \App\Models\Company implements View
             . "<div style='margin-top:.4rem;display:flex;flex-wrap:wrap;gap:.25rem 1rem;font-size:.8rem;color:#4b5563'>"
             . '<span>Leader: <strong style="font-weight:600">' . e($leader) . '</strong></span>'
             . '<span>' . $employees . ' ' . ($employees === 1 ? 'employee' : 'employees') . '</span>'
+            . '<span>' . $groups . ' ' . ($groups === 1 ? 'group' : 'groups') . '</span>'
             . '<span>' . $website . '</span>'
             . '</div></div></div>';
 

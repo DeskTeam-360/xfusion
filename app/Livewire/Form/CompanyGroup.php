@@ -38,9 +38,19 @@ class CompanyGroup extends Component
     /** @var list<array{id: int, label: string, email: string}> */
     public array $userSearchResults = [];
 
-    public function mount(?string $dataId = null): void
+    /** True when the group is created from a company's page: the company is fixed. */
+    public bool $companyLocked = false;
+
+    public function mount(?string $dataId = null, ?int $companyId = null): void
     {
         $this->dataId = $dataId !== null && $dataId !== '' ? $dataId : null;
+
+        // Created from a company's page (?company=ID or the companyId attribute): that company, not a pick list.
+        $fromPage = $companyId ?: (int) request()->query('company', 0);
+        if ($this->dataId === null && $fromPage > 0 && \App\Models\Company::query()->whereKey($fromPage)->exists()) {
+            $this->companyId = $fromPage;
+            $this->companyLocked = true;
+        }
 
         if ($this->dataId !== null) {
             $group = CompanyGroupModel::with('details.user')->findOrFail((int) $this->dataId);
