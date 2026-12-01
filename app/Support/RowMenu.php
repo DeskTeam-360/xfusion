@@ -44,7 +44,8 @@ final class RowMenu
             . "<button type='button' class='btn btn-light-secondary text-nowrap' aria-haspopup='true' :aria-expanded=\"open\""
             . " @click=\"open = ! open; if (open) { const r = \$el.getBoundingClientRect(); top = r.bottom + 4; right = window.innerWidth - r.right }\">More &#9662;</button>"
             . "<div x-show=\"open\" x-cloak x-transition.opacity.duration.100ms"
-            . " :style=\"'position:fixed;z-index:60;top:' + top + 'px;right:' + right + 'px'\""
+            // Object form on purpose: a string would replace the whole style attribute (box, border, shadow).
+            . " :style=\"{ position: 'fixed', zIndex: 60, top: top + 'px', right: right + 'px' }\""
             . " style='display:none;min-width:13rem;padding:.3rem;background:#fff;border:1px solid #e5e7eb;border-radius:.65rem;box-shadow:0 10px 28px rgba(0,0,0,.14)'>"
             . $menu
             . '</div></div></div>';
