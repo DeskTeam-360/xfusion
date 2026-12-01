@@ -1,11 +1,9 @@
 <div class="">
-    <h3 class="text-lg font-semibold text-gray-800 mb-4">Add Access to User</h3>
-    
     @if(count($availableTags) > 0)
         <form wire:submit.prevent="addTags">
             <div class="mb-4">
                 <x-select2 
-                    title="" 
+                    title="Access to add"
                     model="tags" 
                     :options="$availableTags"
                     :isSelected="$tags"
@@ -19,7 +17,7 @@
             <div class="flex justify-end">
                 <button 
                     type="submit" 
-                    class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition duration-200"
+                    class="btn btn-primary"
                     wire:loading.attr="disabled"
                     wire:target="addTags"
                 >
