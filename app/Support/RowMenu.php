@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * The "More" menu at the end of a table row: the few actions used most stay as buttons, everything else
+ * goes in a small dropdown, so a row is one tidy line instead of up to eight coloured buttons.
+ *
+ * Returns raw HTML for a table cell (type 'raw_html'). The menu is positioned with `position: fixed`
+ * from the button's place, because the tables sit in a scrolling box that would clip an absolute menu.
+ * Alpine (shipped with Livewire) does the opening and closing.
+ */
+final class RowMenu
+{
+    /**
+     * @param  string  $buttonsHtml  the always-visible buttons, already escaped HTML
+     * @param  list<array{label: string, href?: string, attrs?: string, danger?: bool}>  $items  label is plain text;
+     *         href is a URL (escaped here); attrs is trusted extra attributes, e.g. wire:click.prevent="…"
+     */
+    public static function html(string $buttonsHtml, array $items): string
+    {
+        $menu = '';
+        foreach ($items as $item) {
+            if (($item['label'] ?? '') === '-') {
+                $menu .= "<div style='height:1px;margin:.3rem .4rem;background:#e5e7eb'></div>";
+
+                continue;
+            }
+
+            $danger = (bool) ($item['danger'] ?? false);
+            $hover = $danger ? '#fef2f2' : '#f3f4f6';
+            $color = $danger ? '#b91c1c' : '#1f2937';
+            $href = htmlspecialchars((string) ($item['href'] ?? '#'), ENT_QUOTES, 'UTF-8');
+            $label = htmlspecialchars((string) $item['label'], ENT_QUOTES, 'UTF-8');
+            $attrs = (string) ($item['attrs'] ?? '');
+
+            $menu .= "<a href='{$href}' {$attrs} style='display:block;padding:.45rem .75rem;border-radius:.4rem;font-size:.85rem;color:{$color};text-decoration:none;white-space:nowrap'"
+                . " onmouseover=\"this.style.background='{$hover}'\" onmouseout=\"this.style.background=''\">{$label}</a>";
+        }
+
+        return "<div style='display:flex;align-items:center;justify-content:flex-end;gap:.4rem;flex-wrap:nowrap'>"
+            . $buttonsHtml
+            . "<div x-data=\"{ open: false, top: 0, right: 0 }\" @click.outside=\"open = false\" @scroll.window=\"open = false\" @keydown.escape.window=\"open = false\" style='position:relative'>"
+            . "<button type='button' class='btn btn-light-secondary text-nowrap' aria-haspopup='true' :aria-expanded=\"open\""
+            . " @click=\"open = ! open; if (open) { const r = \$el.getBoundingClientRect(); top = r.bottom + 4; right = window.innerWidth - r.right }\">More &#9662;</button>"
+            . "<div x-show=\"open\" x-cloak x-transition.opacity.duration.100ms"
+            . " :style=\"'position:fixed;z-index:60;top:' + top + 'px;right:' + right + 'px'\""
+            . " style='display:none;min-width:13rem;padding:.3rem;background:#fff;border:1px solid #e5e7eb;border-radius:.65rem;box-shadow:0 10px 28px rgba(0,0,0,.14)'>"
+            . $menu
+            . '</div></div></div>';
+    }
+}

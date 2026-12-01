@@ -5,6 +5,7 @@ namespace App\Repository\View;
 use App\Models\Company;
 use App\Models\WpUserMeta;
 use App\Repository\View;
+use App\Support\RowMenu;
 use App\Support\CompanyAdmin;
 use App\Support\UserAccessCoder;
 use Illuminate\Database\Eloquent\Builder;
@@ -216,18 +217,26 @@ class User extends \App\Models\User implements View
             . '<div class="text-xs text-warning">' . e($data->user_login ?? '') . '</div>'
             . '</div>';
 
-        $statusHtml = '<div class="space-y-1 text-sm">'
-            . '<div class="font-medium text-dark dark:text-white">' . e($role ?: '—') . '</div>'
-            . '<div class="text-xs ' . $keapClass . '">' . e($keapLabel) . '</div>'
+        $dot = $keapClass === 'text-success' ? '#16a34a' : '#dc2626';
+        $statusHtml = '<div style="display:flex;flex-direction:column;align-items:flex-start;gap:.35rem">'
+            . ($role !== ''
+                ? '<span style="padding:.1rem .6rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#e0e7ff;color:#3730a3;line-height:1.4">' . e($role) . '</span>'
+                : '<span style="color:#9ca3af">—</span>')
+            . '<span style="display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;color:#4b5563">'
+            . '<span style="width:.5rem;height:.5rem;border-radius:999px;background:' . $dot . '"></span>' . e($keapLabel) . '</span>'
             . '</div>';
+
+        $emailHtml = '<span style="overflow-wrap:anywhere;color:#374151">' . e($data->user_email ?? '—') . '</span>';
 
         $toolbar = self::actionToolbarHtml($data, route('user.edit', $data->ID));
 
         return [
             ['type' => 'string', 'data' => $data->ID],
             ['type' => 'raw_html', 'data' => $employeeHtml],
-            ['type' => 'string', 'data' => $data->user_email ?? '—'],
-            ['type' => 'string', 'data' => $company],
+            ['type' => 'raw_html', 'data' => $emailHtml],
+            ['type' => 'raw_html', 'data' => $company === 'Non Company'
+                ? '<span style="color:#9ca3af">No company</span>'
+                : '<span style="font-weight:500">' . e($company) . '</span>'],
             ['type' => 'raw_html', 'data' => $statusHtml],
             ['type' => 'raw_html', 'class' => 'admin-table__cell-actions', 'data' => $toolbar],
         ];
@@ -310,50 +319,39 @@ class User extends \App\Models\User implements View
         $activity = $data->meta->where('meta_key', '=', '_sfwd-course_progress')->first();
 
         $password = $data->meta->where('meta_key', '=', 'plain_password')->first();
-        $passwordButton = '';
-        $exportPasswordButton = '';
+        $passwordValJs = '';
         if ($password != null) {
             $passwordVal = is_object($password) ? ($password->meta_value ?? '') : ($password['meta_value'] ?? '');
             $passwordValJs = htmlspecialchars((string) $passwordVal, ENT_QUOTES, 'UTF-8');
-            $passwordButton = "<a href='#' onclick='showPassword(\"$passwordValJs\")' class='btn btn-light-info text-nowrap'>Show Password</a>";
-            $exportPasswordLink = route('export-password-to-keap');
-            $exportPasswordButton = "<a href='$exportPasswordLink' class='btn btn-light-warning text-nowrap'>Export Password to Keap</a>";
-        }
-
-        $button4 = '';
-        if ($activity != null) {
-            $link4 = route('user.course', [$data->ID]);
-            $button4 = "<a href='$link4' class='btn btn-light-success text-nowrap'>Activity Check</a>";
-        }
-
-        $keapMailButton = '';
-        if ($keaps !== '' && $keapStatus === true) {
-            $keapMailLink = route('user.keap-mail-send', $keaps);
-            $keapMailButton = "<a href='$keapMailLink' class='btn btn-light-warning text-nowrap'>Send Keap Mail</a>";
         }
 
         $linkReset = route('user.show', $data->ID);
         $linkDetail = route('user.detail', $data->ID);
 
-        $editAttr = '';
         $editHrefSafe = htmlspecialchars($editHref, ENT_QUOTES, 'UTF-8');
-        if ($editHref === '#' || $editHref === '') {
-            $editAttr = " href='#' class='btn btn-primary pointer-events-none opacity-50'";
-        }
 
-                return "
-                <div class='admin-table-actions'>
-                    <a href='" . htmlspecialchars($routeAccess, ENT_QUOTES, 'UTF-8') . "' class='btn btn-light-secondary text-nowrap'>Access</a>
-                    <a href='" . htmlspecialchars($linkDetail, ENT_QUOTES, 'UTF-8') . "' class='btn btn-light-info text-nowrap'>Detail</a>
-                    <a "
-            . ($editAttr !== '' ? $editAttr : "href='$editHrefSafe' class='btn btn-primary text-nowrap'")
-            . ">Edit</a>
-                    $button4
-                    $keapMailButton
-                    <a href='$linkReset' class='btn btn-secondary text-nowrap'>Reset Password</a>
-                    <a href='#' wire:click='deleteItem($data->ID)' class='btn btn-error text-nowrap'>Delete</a>
-                    $passwordButton
-                    $exportPasswordButton
-                </div>";
+        $items = [['label' => 'Access', 'href' => $routeAccess]];
+        if ($activity != null) {
+            $items[] = ['label' => 'Activity check', 'href' => route('user.course', [$data->ID])];
+        }
+        if ($keaps !== '' && $keapStatus === true) {
+            $items[] = ['label' => 'Send Keap mail', 'href' => route('user.keap-mail-send', $keaps)];
+        }
+        $items[] = ['label' => 'Reset password', 'href' => $linkReset];
+        if ($password != null) {
+            $items[] = ['label' => 'Show password', 'attrs' => "onclick='showPassword(\"{$passwordValJs}\")'"];
+            $items[] = ['label' => 'Export password to Keap', 'href' => route('export-password-to-keap')];
+        }
+        $items[] = ['label' => '-'];
+        $items[] = ['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->ID})'"];
+
+        $editLink = ($editHref === '#' || $editHref === '')
+            ? "<a href='#' class='btn btn-primary text-nowrap pointer-events-none opacity-50'>Edit</a>"
+            : "<a href='{$editHrefSafe}' class='btn btn-primary text-nowrap'>Edit</a>";
+
+        return RowMenu::html(
+            "<a href='" . htmlspecialchars($linkDetail, ENT_QUOTES, 'UTF-8') . "' class='btn btn-light-info text-nowrap'>Detail</a>" . $editLink,
+            $items
+        );
     }
 }
