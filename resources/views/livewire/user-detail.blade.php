@@ -154,7 +154,7 @@
                                 <div style="font-size:1.1rem;font-weight:600;color:#9ca3af;margin-top:.25rem">No data</div>
                             @endif
 
-                            <div style="margin-top:.5rem;font-size:.75rem;color:#6b7280">{{ $group['responses_answered'] }} of {{ $group['total_fields'] }} answered</div>
+                            <div style="margin-top:.5rem;font-size:.75rem;color:#6b7280">{{ $group['responses_answered'] }} of {{ $group['total_fields'] }} scored</div>
 
                             <button type="button" wire:click="toggleGroup({{ $group['id'] }})" wire:loading.attr="disabled"
                                     style="margin-top:.75rem;padding:.3rem .85rem;border-radius:999px;border:1px solid {{ $isOpen ? $green : '#d1d5db' }};background:{{ $isOpen ? $green : '#fff' }};color:{{ $isOpen ? '#fff' : '#374151' }};font-size:.75rem;font-weight:600;cursor:pointer">
@@ -176,8 +176,11 @@
                                         <p style="margin:.15rem 0 0;font-size:.8rem;color:#6b7280">{{ $group['description'] }}</p>
                                     @endif
                                 </div>
-                                <span style="font-size:.78rem;color:#6b7280">{{ $group['responses_answered'] }} of {{ $group['total_fields'] }} answered</span>
+                                <span style="font-size:.78rem;color:#6b7280">{{ $group['responses_answered'] }} of {{ $group['total_fields'] }} scored</span>
                             </div>
+                            <p style="margin:0;padding:.6rem 1.1rem;font-size:.78rem;color:#6b7280;background:#fffbeb;border-bottom:1px solid #fde68a">
+                                Only whole-number answers from 1 to 5 are scores. The group value is the weighted mean: sum(score &times; weight) &divide; sum(weight). Other answers are listed but not counted.
+                            </p>
                             <div style="max-height:28rem;overflow:auto">
                                 <table style="width:100%;border-collapse:collapse;font-size:.85rem">
                                     <thead>
@@ -185,6 +188,7 @@
                                             <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Form</th>
                                             <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Field</th>
                                             <th style="text-align:left;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Answer</th>
+                                            <th style="text-align:right;padding:.6rem 1.1rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280">Weight</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -192,7 +196,14 @@
                                             <tr style="{{ $loop->even ? 'background:#f9fafb' : '' }}">
                                                 <td style="padding:.55rem 1.1rem;color:#374151;vertical-align:top">{{ $r['form_title'] }}</td>
                                                 <td style="padding:.55rem 1.1rem;color:#111827;vertical-align:top">{{ $r['field_label'] }}</td>
-                                                <td style="padding:.55rem 1.1rem;vertical-align:top;font-weight:{{ $r['value'] === '—' ? '400' : '600' }};color:{{ $r['value'] === '—' ? '#9ca3af' : '#111827' }}">{{ $r['value'] }}</td>
+                                                <td style="padding:.55rem 1.1rem;vertical-align:top">
+                                                    @if ($r['numeric'] !== null)
+                                                        <span title="Counts toward the group average" style="display:inline-block;min-width:1.6rem;text-align:center;padding:.05rem .5rem;border-radius:999px;font-weight:700;background:#dcfce7;color:#166534">{{ (int) $r['numeric'] }}</span>
+                                                    @else
+                                                        <span title="{{ $r['value'] === '—' ? 'Not answered' : 'Not a 1-5 score, so it does not count' }}" style="color:#9ca3af">{{ $r['value'] }}</span>
+                                                    @endif
+                                                </td>
+                                                <td style="padding:.55rem 1.1rem;vertical-align:top;text-align:right;color:#6b7280;font-variant-numeric:tabular-nums">{{ $fmt($r['weight']) }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>

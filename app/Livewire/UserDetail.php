@@ -432,29 +432,30 @@ class UserDetail extends Component
             // Only the fields actually connected to this group (field chosen, weight not 0), as on the
             // Course scoring edit page ("5/6 connected"). Every field of every form is stored for each group,
             // so counting them all gave every group the same average and the same number of answers.
-            $connected = $group->details->filter(static fn (CourseScoringGroupDetail $d): bool => $d->isConnected());
+            $connected = self::connectedDetails($group->details);
             if ($connected->isEmpty()) {
                 continue;
             }
 
             $rows = self::detailRows($connected, $userId, $formLabels);
-            $numericValues = [];
-            foreach ($rows as $row) {
-                if ($row['numeric'] !== null) {
-                    $numericValues[] = $row['numeric'];
-                }
-            }
 
-            $avg = $numericValues === [] ? null : round(array_sum($numericValues) / count($numericValues), 2);
-
-            $totalFields = count($rows);
+            // Same rule as the gauge on the WordPress side (course-scoring-group-gauge-shortcode.php):
+            // weighted mean sum(score x weight) / sum(weight) over the answers that are a whole number 1-5.
+            // Free text, percentages and other numbers are not scores.
+            $weightedSum = 0.0;
+            $weightTotal = 0.0;
             $responsesAnswered = 0;
             foreach ($rows as $row) {
-                $v = (string) ($row['value'] ?? '');
-                if ($v !== '—' && trim($v) !== '') {
-                    $responsesAnswered++;
+                if ($row['numeric'] === null) {
+                    continue;
                 }
+                $responsesAnswered++;
+                $weightedSum += $row['numeric'] * $row['weight'];
+                $weightTotal += $row['weight'];
             }
+
+            $avg = $weightTotal > 0 ? round($weightedSum / $weightTotal, 2) : null;
+            $totalFields = count($rows);
 
             $gaugeMax = self::SCORING_GROUP_GAUGE_MAX;
             $gaugeValue = $avg === null ? null : min(max($avg, 0.0), $gaugeMax);
@@ -497,11 +498,42 @@ class UserDetail extends Component
 
         $formLabels = [];
 
-        return self::detailRows(
-            $group->details->filter(static fn (CourseScoringGroupDetail $d): bool => $d->isConnected()),
-            $this->userId,
-            $formLabels
-        );
+        return self::detailRows(self::connectedDetails($group->details), $this->userId, $formLabels);
+    }
+
+    /**
+     * The fields that count for a group: a form and a field chosen, and a weight above 0 (an empty weight
+     * counts as 1). Every other field of every form is stored for the group too, with weight 0.
+     *
+     * @param  \Illuminate\Support\Collection<int, CourseScoringGroupDetail>  $details
+     * @return \Illuminate\Support\Collection<int, CourseScoringGroupDetail>
+     */
+    private static function connectedDetails($details)
+    {
+        return $details->filter(static fn (CourseScoringGroupDetail $d): bool => (int) $d->form_id >= 1 && $d->isConnected());
+    }
+
+    /**
+     * A score is a whole number from 1 to 5 written as a plain number (a radio value or a number input),
+     * exactly as the WordPress gauge reads it. Anything else gives null.
+     */
+    private static function parseScaleScore(?string $raw): ?float
+    {
+        if ($raw === null) {
+            return null;
+        }
+
+        $s = str_replace(',', '.', trim($raw));
+        if ($s === '' || ! preg_match('/^-?\d+(\.\d+)?$/', $s)) {
+            return null;
+        }
+
+        $n = (float) $s;
+        if ($n < 1.0 || $n > 5.0 || abs($n - round($n)) >= 0.00001) {
+            return null;
+        }
+
+        return (float) (int) round($n);
     }
 
     /**
@@ -523,7 +555,8 @@ class UserDetail extends Component
                 'form_title' => self::formTitleCached($formId, $formLabels),
                 'field_label' => self::gfFieldLabel($formId, $fieldId),
                 'value' => self::displayScoreValue($raw),
-                'numeric' => self::parseNumericScore($raw),
+                'numeric' => self::parseScaleScore($raw),
+                'weight' => $detail->weight === null ? 1.0 : max(0.0, (float) $detail->weight),
             ];
         }
 
