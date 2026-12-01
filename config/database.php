@@ -46,8 +46,10 @@ return [
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
-            'charset'   => 'utf8',
-            'collation' => 'utf8_unicode_ci',
+            // utf8mb4 like WordPress itself: with the old 'utf8' (3 bytes) a search for an emoji failed
+            // with "Illegal mix of collations" on wp_users / wp_gf_form.
+            'charset'   => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
             'prefix'    => 'wp_',
             'strict'    => false,
             'engine'    => null,

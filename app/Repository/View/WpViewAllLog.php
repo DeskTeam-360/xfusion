@@ -12,7 +12,7 @@ class WpViewAllLog extends \App\Models\WpViewAllLog implements View
     /**
      * The log is a database view whose text columns carry a different collation (utf8mb4_general_ci)
      * from the connection (utf8mb4_unicode_ci); comparing them to a typed value failed with
-     * "Illegal mix of collations … for operation 'like'". Naming the collation on the value settles it.
+     * "Illegal mix of collations … for operation 'like'". Naming the collation on the column (the typed value then follows it) settles it.
      */
     private const COLLATION = 'utf8mb4_unicode_ci';
 
@@ -24,7 +24,8 @@ class WpViewAllLog extends \App\Models\WpViewAllLog implements View
         $builder = static::query();
 
         if ($query !== '') {
-            $like = "%$query%";
+            // % and _ typed by the person are searched literally, not as wildcards.
+            $like = '%'.addcslashes($query, '%_\\').'%';
             $searchUser = \App\Models\User::where('user_email', 'like', $like)->pluck('ID')->toArray();
 
             $searchWpGfEntry = \App\Models\WpGfEntry::whereHas('wpGfForm', function ($q) use ($like) {
@@ -33,16 +34,16 @@ class WpViewAllLog extends \App\Models\WpViewAllLog implements View
 
             $collation = self::COLLATION;
             $builder->where(function (Builder $q) use ($like, $searchUser, $searchWpGfEntry, $collation) {
-                $q->whereRaw("note LIKE ? COLLATE {$collation}", [$like])
+                $q->whereRaw("note COLLATE {$collation} LIKE ?", [$like])
                     ->orWhereIn('user_id', $searchUser)
-                    ->orWhereRaw("source LIKE ? COLLATE {$collation}", [$like])
-                    ->orWhereRaw("reference LIKE ? COLLATE {$collation}", [$like])
+                    ->orWhereRaw("source COLLATE {$collation} LIKE ?", [$like])
+                    ->orWhereRaw("reference COLLATE {$collation} LIKE ?", [$like])
                     ->orWhereIn('reference', $searchWpGfEntry);
             });
         }
 
         if ($source !== '') {
-            $builder->whereRaw('source = ? COLLATE '.self::COLLATION, [$source]);
+            $builder->whereRaw('source COLLATE '.self::COLLATION.' = ?', [$source]);
         }
 
         return $builder->orderByDesc('log_time');
