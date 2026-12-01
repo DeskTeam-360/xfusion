@@ -28,6 +28,32 @@ class Master extends Component
     protected $paginationTheme = 'tailwind';
     protected $listeners = ["deleteItem" => "delete_item", 'delete' => 'delete','trash'=>'trash','trashItem'=>'trash_item'];
 
+    // A new search, filter or page size starts again at page 1 (it used to stay on e.g. page 8 and show nothing).
+    public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingParam1(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingParam2(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingParam3(): void
+    {
+        $this->resetPage();
+    }
+
     public function sortBy($field)
     {
         if ($this->sortField === $field) {

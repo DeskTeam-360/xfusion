@@ -4,31 +4,63 @@ namespace App\Repository\View;
 
 use App\Repository\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Auth;
 
 class WpViewAllLog extends \App\Models\WpViewAllLog implements View
 {
+    /**
+     * The log is a database view whose text columns carry a different collation (utf8mb4_general_ci)
+     * from the connection (utf8mb4_unicode_ci); comparing them to a typed value failed with
+     * "Illegal mix of collations … for operation 'like'". Naming the collation on the value settles it.
+     */
+    private const COLLATION = 'utf8mb4_unicode_ci';
+
     public static function tableSearch($params = null): Builder
     {
-        $query = $params['query'];
-        $params = $params['param1'];
-        
-        $searchUser = \App\Models\User::where('user_email', 'like', "%$query%")->get()->pluck('ID')->toArray();
+        $query = trim((string) ($params['query'] ?? ''));
+        $source = trim((string) ($params['param2'] ?? ''));
 
-        $searchWpGfEntry = \App\Models\WpGfEntry::whereHas('wpGfForm', function ($q) use ($query) {
-            $q->where('title', 'like', "%$query%");
-        })->get()->pluck('id')->toArray();
+        $builder = static::query();
 
-        return empty($query) ? static::query()
-            ->orderByDesc('log_time')
-            : static::query()
-                ->where('note', 'like', "%$query%")
-                ->orWhereIn('user_id', $searchUser)
-                ->orWhere('source', 'like', "%$query%")
-                ->orWhere('reference', 'like', "%$query%")
-                ->orWhereIn('reference', $searchWpGfEntry)
-                ->orderByDesc('log_time');
+        if ($query !== '') {
+            $like = "%$query%";
+            $searchUser = \App\Models\User::where('user_email', 'like', $like)->pluck('ID')->toArray();
 
+            $searchWpGfEntry = \App\Models\WpGfEntry::whereHas('wpGfForm', function ($q) use ($like) {
+                $q->where('title', 'like', $like);
+            })->pluck('id')->toArray();
+
+            $collation = self::COLLATION;
+            $builder->where(function (Builder $q) use ($like, $searchUser, $searchWpGfEntry, $collation) {
+                $q->whereRaw("note LIKE ? COLLATE {$collation}", [$like])
+                    ->orWhereIn('user_id', $searchUser)
+                    ->orWhereRaw("source LIKE ? COLLATE {$collation}", [$like])
+                    ->orWhereRaw("reference LIKE ? COLLATE {$collation}", [$like])
+                    ->orWhereIn('reference', $searchWpGfEntry);
+            });
+        }
+
+        if ($source !== '') {
+            $builder->whereRaw('source = ? COLLATE '.self::COLLATION, [$source]);
+        }
+
+        return $builder->orderByDesc('log_time');
+    }
+
+    /** The Source dropdown next to the search box (the "param2" value is what tableSearch() filters on). */
+    public static function tableFilters(): array
+    {
+        $sources = Cache::remember('activity-log.sources', 600, function () {
+            return static::query()->whereNotNull('source')->distinct()->orderBy('source')->pluck('source')->all();
+        });
+
+        $options = [];
+        foreach ($sources as $value) {
+            $options[$value] = ucwords(str_replace('_', ' ', (string) $value));
+        }
+
+        return [['label' => 'Source', 'param' => 'param2', 'options' => $options]];
     }
 
     public static function tableView(): array
@@ -45,14 +77,15 @@ class WpViewAllLog extends \App\Models\WpViewAllLog implements View
             ['label' => 'User'],
             ['label' => 'Source'],
             ['label' => 'Note']
-           
+
         ];
     }
 
     public static function tableData($data = null): array
     {
         if($data->source == "gravity_form"){
-            $data->reference = \App\Models\WpGfEntry::find($data->reference)->wpGfForm->title;
+            // The entry (or its form) can be gone by now; show the plain reference then.
+            $data->reference = \App\Models\WpGfEntry::find($data->reference)?->wpGfForm?->title ?? $data->reference;
         }else{
             $data->reference = $data->reference;
         }
@@ -74,7 +107,7 @@ class WpViewAllLog extends \App\Models\WpViewAllLog implements View
             ['type' => 'string', 'data' => $user],
             ['type' => 'string', 'data' => $source],
             ['type' => 'string', 'data' => $data->note. ' '. $data->reference],
-            
+
         ];
     }
 }
