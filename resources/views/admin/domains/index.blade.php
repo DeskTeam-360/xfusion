@@ -12,12 +12,12 @@
         <x-admin.ssl-notice />
 
         @if($overview['error'])
-            <div class="alert alert-warning mb-4" role="alert">{{ $overview['error'] }}</div>
+            <x-admin.alert type="warning">{{ $overview['error'] }}</x-admin.alert>
         @elseif(! $automation)
-            <div class="alert alert-warning mb-4" role="alert">
+            <x-admin.alert type="warning">
                 cPanel is not connected, so only the companies' expected addresses are listed and their state is unknown.
                 Set <code>CPANEL_AUTOMATION_ENABLED</code> and the other <code>CPANEL_*</code> values (see <code>config/cpanel.php</code>).
-            </div>
+            </x-admin.alert>
         @endif
 
         @if($overview['base'])

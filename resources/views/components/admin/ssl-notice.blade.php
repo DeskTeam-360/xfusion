@@ -22,7 +22,7 @@
 @endphp
 
 @if($sslPending && $sslPending['connected'] && $sslPending['domains'])
-    <div class="alert alert-warning mb-4" role="alert">
+    <x-admin.alert type="warning">
         <strong>{{ count($sslPending['domains']) }} company {{ \Illuminate\Support\Str::plural('domain', count($sslPending['domains'])) }} still need{{ count($sslPending['domains']) === 1 ? 's' : '' }} a certificate.</strong>
         <ul style="margin:.4rem 0 .4rem 1.2rem;list-style:disc">
             @foreach($sslPending['domains'] as $d)
@@ -32,5 +32,5 @@
         In cPanel open <strong>SSL/TLS Status</strong> and click <strong>Run AutoSSL</strong>
         (<a href="https://{{ config('cpanel.host') }}:{{ config('cpanel.port') }}/" target="_blank" rel="noopener">open cPanel</a>),
         then check <a href="{{ route('domains.index') }}">Organization &rsaquo; Domains</a>.
-    </div>
+    </x-admin.alert>
 @endif

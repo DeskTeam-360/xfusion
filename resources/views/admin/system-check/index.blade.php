@@ -48,12 +48,12 @@
         </div>
 
         @if($result['ok'])
-            <div class="alert alert-success mb-4" role="alert"><strong>Everything is in order.</strong></div>
+            <x-admin.alert type="success"><strong>Everything is in order.</strong></x-admin.alert>
         @else
-            <div class="alert alert-warning mb-4" role="alert"><strong>Something needs attention.</strong> See the cards below.</div>
+            <x-admin.alert type="warning"><strong>Something needs attention.</strong> See the cards below.</x-admin.alert>
         @endif
         @if($result['ok'] && $migrations['status'] === 'pending')
-            <div class="alert alert-info mb-4" role="alert">{{ count($migrations['pending']) }} migrations are not recorded as run, but every table FUSION needs exists. See the note below before running anything.</div>
+            <x-admin.alert type="info">{{ count($migrations['pending']) }} migrations are not recorded as run, but every table FUSION needs exists. See the note below before running anything.</x-admin.alert>
         @endif
 
         <div class="grid grid-cols-12 gap-4 mb-5">

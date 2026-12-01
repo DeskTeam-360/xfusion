@@ -1,4 +1,11 @@
+@php
+    // A tick box with a label and one line of explanation (same look for every option below).
+    $roleOptions = collect($optionAccess ?? [])->map(fn ($title, $value) => ['value' => $value, 'title' => $title])->values()->all();
+@endphp
 <form wire:submit.prevent="{{ $action }}">
+
+    <x-form-section title="Account" description="How this person signs in."/>
+
     @if($action=="create")
         <x-input title="Username" model="username" required="true"/>
         <x-input title="Email" model="email" required="true"/>
@@ -6,93 +13,91 @@
     @if($action=="update")
         <x-input title="Nickname" model="username" required="true"/>
     @endif
-    <x-input title="First Name" model="first_name" required="true"/>
-    <x-input title="Last Name" model="last_name" required="true"/>
-    <div class="mb-2">
-        <label for="role" class="form-label mb-2">
-            Role <span class="text-red-600">*</span>
-        </label>
-        <select wire:model="role" class="form-control" required>
-            <option value=""></option>
-            @foreach($optionAccess as $key=>$value)
-                <option value="{{ $key }}">{{ $value }}</option>
-            @endforeach
-        </select>
-    </div>
-
-    <x-input title="Website" model="website"/>
     @if($action=="create")
         <x-input title="Password" model="password" type="password" required="true"/>
         <x-input title="Re-type password" model="rePassword" type="password" required="true"/>
     @endif
 
-        <div class="mb-2">
-            <label for="role" class="form-label mb-2">
-                Company
+    <x-form-section title="Profile"/>
+
+    <x-input title="First Name" model="first_name" required="true"/>
+    <x-input title="Last Name" model="last_name" required="true"/>
+    <x-input title="Website" model="website"/>
+    <x-input title="Work Type" model="work_type" help="Optional. Free text, for example the person's job title."/>
+
+    <x-form-section title="Access and company" description="What this person can open, and which company they belong to."/>
+
+    <x-select model="role" :options="$roleOptions" required="true" title="Role"/>
+
+    <div class="mb-3">
+        <label for="f-company" class="form-label mb-2">Company</label>
+
+        @if($action=="create" && empty($companyId))
+            <label for="create-new-company" style="display:flex;align-items:center;gap:.6rem;margin:0 0 .6rem;cursor:pointer">
+                <input type="checkbox" id="create-new-company" wire:model.live="createNewCompany">
+                <span>Create a new company <span style="color:#4b5563">(this person becomes its leader)</span></span>
             </label>
-            @if($action=="create" && empty($companyId))
-                <div class="mb-2">
-                    <label for="create-new-company" class="flex align-items-center">
-                        <input type="checkbox" id="create-new-company" style="margin-right: 10px;" wire:model.live="createNewCompany">
-                        Create new company (this user will be the company leader)
-                    </label>
+            @if($createNewCompany)
+                <div style="padding:1rem;border:1px solid #e5e7eb;border-radius:.5rem;background:#f9fafb">
+                    <x-input title="New company name" model="new_company_title" required="true"/>
+                    <x-input model="new_company_logo" type="file" accept="image/jpeg,image/png,image/jpg,image/gif" ignore="{{true}}" title="Company logo (optional)"
+                             help='Must be 140×60 to 160×80 pixels. Resize on <a href="https://www.iloveimg.com/resize-image#resize-options,pixels" target="_blank" rel="noopener" class="text-blue-600 hover:text-blue-800">iLoveIMG</a>.'/>
+                    <x-input title="Company website (optional)" model="new_company_url"/>
                 </div>
-                @if($createNewCompany)
-                    <div class="border rounded p-3 mb-2 bg-light">
-                        <x-input title="New company name" model="new_company_title" required="true"/>
-                        <x-input model="new_company_logo" type="file" accept="image/jpeg,image/png,image/jpg,image/gif" ignore="{{true}}" title="Company logo (optional)"/>
-                        <small class="text-muted d-block mb-2">Logo dimensions: 140×60 to 160×80 px. Resize on <a href="https://www.iloveimg.com/resize-image#resize-options,pixels" target="_blank" class="text-blue-600 hover:text-blue-800">iLoveIMG</a>.</small>
-                        <x-input title="Company website (optional)" model="new_company_url"/>
-                    </div>
-                @else
-                    <select wire:model="company_id" class="form-control">
-                        <option value="0"></option>
-                        @foreach($optionCompany as $key=>$value)
-                            <option value="{{ $key }}">{{ $value }}</option>
-                        @endforeach
-                    </select>
-                @endif
-            @elseif($action=="create" && !empty($companyId))
-                <p class="form-control bg-gray-50 dark:bg-darkborder rounded px-3 py-2 mb-0">
-                    {{ $optionCompany[$companyId] ?? ('Company #' . $companyId) }}
-                </p>
-                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 mb-0">New users will automatically be linked to this company.</p>
             @else
-                <select wire:model="company_id" class="form-control">
-                    <option value="0"></option>
+                <select id="f-company" wire:model="company_id" class="py-2.5 px-4 form-control">
+                    <option value="0">No company</option>
                     @foreach($optionCompany as $key=>$value)
                         <option value="{{ $key }}">{{ $value }}</option>
                     @endforeach
                 </select>
             @endif
-        </div>
-
-    <x-input title="Work Type" model="work_type"/>
-
-    <div class="mb-2 mt-2">
-        <label for="keap-integration" class="flex align-items-center">
-            <input type="checkbox" id="keap-integration" style="margin-right: 10px;" wire:model="keapIntegration" {{ $keapIntegration ? 'checked' : '' }}>
-            Keap integration ?
-        </label>
+        @elseif($action=="create" && !empty($companyId))
+            <p class="form-control bg-gray-50 dark:bg-darkborder rounded px-3 py-2 mb-0">
+                {{ $optionCompany[$companyId] ?? ('Company #' . $companyId) }}
+            </p>
+            <p style="margin:.35rem 0 0;font-size:.85rem;color:#374151">New users are linked to this company automatically.</p>
+        @else
+            <select id="f-company" wire:model="company_id" class="py-2.5 px-4 form-control">
+                <option value="0">No company</option>
+                @foreach($optionCompany as $key=>$value)
+                    <option value="{{ $key }}">{{ $value }}</option>
+                @endforeach
+            </select>
+        @endif
     </div>
 
-    @if($action=="create")
-    <div class="mb-2 mt-2">
-        <label for="skip-revitalize" class="flex align-items-center">
-            <input type="checkbox" id="skip-revitalize" style="margin-right: 10px;" wire:model="skipRevitalize">
-            Skip revitalize ?
-        </label>
-    </div>
+    <x-form-section title="Options"/>
 
-    <div class="mb-2 mt-2">
-        <label for="keap-mail-send" class="flex align-items-center">
-            <input type="checkbox" id="keap-mail-send" style="margin-right: 10px;" wire:model="keapMailSend">
-            Send email and password access ?
+    @foreach(array_filter([
+        ['keap-integration', 'keapIntegration', 'Keap integration', 'Connect this person to Keap (tags and contact).', true],
+        ['skip-revitalize', 'skipRevitalize', 'Skip Revitalize', 'Start this person after the Revitalize course.', $action == 'create'],
+        ['keap-mail-send', 'keapMailSend', 'Send email and password access', 'Email the sign-in details to this person.', $action == 'create'],
+    ], fn ($o) => $o[4]) as [$id, $model, $label, $help])
+        <label for="{{ $id }}" style="display:flex;align-items:flex-start;gap:.65rem;margin:0 0 .8rem;cursor:pointer">
+            <input type="checkbox" id="{{ $id }}" wire:model="{{ $model }}" style="margin-top:.3rem"
+                   @if($model === 'keapIntegration' && $keapIntegration) checked @endif>
+            <span>
+                <span style="display:block;font-weight:600">{{ $label }}</span>
+                <span style="display:block;font-size:.85rem;color:#4b5563">{{ $help }}</span>
+            </span>
         </label>
-    </div>
-    @endif
+    @endforeach
 
-    <br>
-    <button type="submit" class="btn" wire:loading.attr="disabled">Submit</button>
+    <div style="position:sticky;bottom:0;z-index:5;margin-top:1rem;padding:.75rem 0;background:#fff;border-top:1px solid #e5e7eb">
+        @if ($errors->any())
+            <div role="alert" style="margin-bottom:.75rem;padding:.65rem .9rem;border-radius:.375rem;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:.875rem">
+                <ul style="margin:0;padding-left:1.1rem">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+        <button type="submit" class="btn btn-primary" wire:loading.attr="disabled">
+            <span wire:loading.remove wire:target="{{ $action }}">Submit</span>
+            <span wire:loading wire:target="{{ $action }}">Saving…</span>
+        </button>
+    </div>
 
 </form>

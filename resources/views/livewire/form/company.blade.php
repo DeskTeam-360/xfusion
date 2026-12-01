@@ -20,7 +20,7 @@
 
     <x-select model="user_id" :options="$usersOption" required="true" title="Company leader"/>
     @if($leaderWarning)
-        <div class="alert alert-warning" role="alert" style="margin:-.5rem 0 1rem">{{ $leaderWarning }}</div>
+        <x-admin.alert type="warning">{{ $leaderWarning }}</x-admin.alert>
     @endif
 
     <x-form-section title="Organizational Context&trade;"
