@@ -6,27 +6,30 @@
 
     <x-form-section title="Account" description="How this person signs in."/>
 
-    @if($action=="create")
-        <x-input title="Username" model="username" required="true"/>
-        <x-input title="Email" model="email" required="true"/>
-    @endif
-    @if($action=="update")
-        <x-input title="Nickname" model="username" required="true"/>
-    @endif
-    @if($action=="create")
-        <x-input title="Password" model="password" type="password" required="true"/>
-        <x-input title="Re-type password" model="rePassword" type="password" required="true"/>
-    @endif
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:0 1.5rem">
+        @if($action=="create")
+            <x-input title="Username" model="username" required="true"/>
+            <x-input title="Email" model="email" required="true"/>
+            <x-input title="Password" model="password" type="password" required="true"/>
+            <x-input title="Re-type password" model="rePassword" type="password" required="true"/>
+        @endif
+        @if($action=="update")
+            <x-input title="Nickname" model="username" required="true"/>
+        @endif
+    </div>
 
     <x-form-section title="Profile"/>
 
-    <x-input title="First Name" model="first_name" required="true"/>
-    <x-input title="Last Name" model="last_name" required="true"/>
-    <x-input title="Website" model="website"/>
-    <x-input title="Work Type" model="work_type" help="Optional. Free text, for example the person's job title."/>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:0 1.5rem">
+        <x-input title="First name" model="first_name" required="true"/>
+        <x-input title="Last name" model="last_name" required="true"/>
+        <x-input title="Website" model="website"/>
+        <x-input title="Work type" model="work_type" help="Optional. Free text, for example the person's job title."/>
+    </div>
 
     <x-form-section title="Access and company" description="What this person can open, and which company they belong to."/>
 
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:0 1.5rem;align-items:start">
     <x-select model="role" :options="$roleOptions" required="true" title="Role"/>
 
     <div class="mb-3">
@@ -67,6 +70,8 @@
         @endif
     </div>
 
+    </div>
+
     <x-form-section title="Options"/>
 
     @foreach(array_filter([
@@ -94,10 +99,13 @@
                 </ul>
             </div>
         @endif
-        <button type="submit" class="btn btn-primary" wire:loading.attr="disabled">
-            <span wire:loading.remove wire:target="{{ $action }}">Submit</span>
-            <span wire:loading wire:target="{{ $action }}">Saving…</span>
-        </button>
+        <div style="display:flex;align-items:center;gap:.75rem">
+            <button type="submit" class="btn btn-primary" wire:loading.attr="disabled">
+                <span wire:loading.remove wire:target="{{ $action }}">{{ $action === 'create' ? 'Create user' : 'Save changes' }}</span>
+                <span wire:loading wire:target="{{ $action }}">Saving…</span>
+            </button>
+            <a href="{{ route('user.index') }}" onclick="if (history.length > 1) { history.back(); return false; }" style="font-size:.875rem;font-weight:600;color:#6b7280;text-decoration:none">Cancel</a>
+        </div>
     </div>
 
 </form>
