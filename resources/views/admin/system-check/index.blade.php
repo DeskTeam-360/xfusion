@@ -32,21 +32,6 @@
             </p>
         </div>
 
-        <div class="card shadow-md mb-4">
-            <div class="card-body py-4 flex items-center gap-3 flex-wrap">
-                <span class="text-lg font-semibold">System version</span>
-                @if($result['system']['version'])
-                    <span style="display:inline-block;padding:.15rem .8rem;border-radius:999px;font-weight:700;background:#e0e7ff;color:#3730a3">{{ $result['system']['version'] }}</span>
-                    @if($result['system']['updated'])
-                        <span class="text-muted text-xs">last changed {{ \Illuminate\Support\Carbon::createFromTimestamp($result['system']['updated'])->toDateString() }}</span>
-                    @endif
-                @else
-                    <span class="text-muted text-sm">not set yet</span>
-                @endif
-                <span class="text-muted text-xs">Set in WordPress: Settings &rsaquo; FUSION System Version. The whole system (WordPress, Laravel, AI service), not the plugin.</span>
-            </div>
-        </div>
-
         @if($result['ok'])
             <x-admin.alert type="success"><strong>Everything is in order.</strong></x-admin.alert>
         @else
@@ -56,19 +41,30 @@
             <x-admin.alert type="info">{{ count($migrations['pending']) }} migrations are not recorded as run, but every table FUSION needs exists. See the note below before running anything.</x-admin.alert>
         @endif
 
-        <div class="grid grid-cols-12 gap-4 mb-5">
+        @php
+            $sys = $result['system'];
+            $sysBadge = $sys['version']
+                ? ['v'.ltrim((string) $sys['version'], 'vV'), '#e0e7ff', '#3730a3']
+                : ['Not set', '#f3f4f6', '#374151'];
+            $sysNote = $sys['version']
+                ? ($sys['updated'] ? 'changed '.\Illuminate\Support\Carbon::createFromTimestamp($sys['updated'])->toDateString().' · set in WordPress' : 'set in WordPress')
+                : 'WordPress: Settings › FUSION System Version';
+            $migrationNote = $migrations['status'] === 'ok'
+                ? 'all recorded'
+                : ($migrations['status'] === 'pending' ? ($schema['ok'] ? 'tables exist; see the note below' : 'run them, see below') : 'could not be read');
+        @endphp
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:1rem;margin-bottom:1.25rem">
             @foreach([
+                ['System version', $sysBadge, $sysNote],
                 ['WordPress plugin', $pluginBadge, $plugin['installed'] ? 'v'.$plugin['installed'] : 'no version reported'],
-                ['Laravel migrations', $migrationBadge, null],
+                ['Laravel migrations', $migrationBadge, $migrationNote],
                 ['Database tables', $schemaBadge, count($schema['tables']).' tables checked'],
             ] as [$label, $badge, $note])
-                <div class="lg:col-span-4 md:col-span-4 sm:col-span-12 col-span-12">
-                    <div class="card shadow-md h-full">
-                        <div class="card-body py-4">
-                            <div class="text-lg font-semibold mb-2">{{ $label }}</div>
-                            <span style="display:inline-block;padding:.15rem .7rem;border-radius:999px;font-size:.85rem;font-weight:600;background:{{ $badge[1] }};color:{{ $badge[2] }}">{{ $badge[0] }}</span>
-                            @if($note)<div class="text-muted text-xs mt-2">{{ $note }}</div>@endif
-                        </div>
+                <div class="card shadow-md" style="height:100%">
+                    <div class="card-body" style="padding:1rem 1.25rem;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;height:100%">
+                        <div class="text-lg font-semibold" style="line-height:1.2">{{ $label }}</div>
+                        <span style="display:inline-block;padding:.15rem .7rem;border-radius:999px;font-size:.85rem;font-weight:600;background:{{ $badge[1] }};color:{{ $badge[2] }}">{{ $badge[0] }}</span>
+                        <div class="text-muted text-xs" style="margin-top:auto">{{ $note }}</div>
                     </div>
                 </div>
             @endforeach
