@@ -86,6 +86,49 @@ class CompanyMembershipService
     }
 
     /**
+     * People who were in a company and are not any more (for marking them as former in reports).
+     *
+     * @return list<int>
+     */
+    public static function formerUserIds(int $companyId): array
+    {
+        if (! self::ready()) {
+            return [];
+        }
+
+        $now = CompanyEmployee::query()->where('company_id', $companyId)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+
+        return CompanyMembership::query()->where('company_id', $companyId)->pluck('user_id')
+            ->map(fn ($id) => (int) $id)->filter(fn ($id) => $id > 0 && ! in_array($id, $now, true))
+            ->unique()->values()->all();
+    }
+
+    /**
+     * The Report page: entries of the people picked by name (all of theirs), plus the entries that
+     * belong to the picked companies. Without the history table, or with no company picked: unchanged.
+     *
+     * @param  list<int>  $companyIds
+     * @param  list<int>  $pickedUserIds
+     */
+    public static function limitEntriesToCompanies($query, array $companyIds, array $pickedUserIds = [])
+    {
+        $companyIds = array_values(array_filter(array_map('intval', $companyIds)));
+        if ($companyIds === [] || ! self::ready()) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($companyIds, $pickedUserIds) {
+            $pickedUserIds = array_values(array_filter(array_map('intval', $pickedUserIds)));
+            if ($pickedUserIds !== []) {
+                $q->orWhereIn('created_by', $pickedUserIds);
+            }
+            foreach ($companyIds as $companyId) {
+                $q->orWhere(fn ($w) => self::limitEntriesToCompany($w, $companyId));
+            }
+        });
+    }
+
+    /**
      * Limit a query on wp_gf_entry to the entries that belong to a company:
      *   - stamped with this company, or
      *   - not stamped, and submitted while the person was a member of this company.

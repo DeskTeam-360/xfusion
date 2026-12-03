@@ -45,6 +45,9 @@ class ExportResult extends Component
     public $field_target=[];
     public $users = [];
     public $userLists = [];
+
+    /** On a company dashboard: people who have left the company (their past entries still count here). @var list<int> */
+    public array $formerUserIds = [];
     public $companies=[];
     public $typeUser=[];
     public $courseLists=[];
@@ -291,6 +294,7 @@ class ExportResult extends Component
                 : collect();
 
             $user_ids = $this->userLists->pluck('ID')->map(fn ($id) => (int) $id)->unique()->values()->all();
+            $this->formerUserIds = \App\Services\CompanyMembershipService::formerUserIds((int) $this->lockedCompanyId);
         } else {
             $companies = $this->companies;
             $usersQuery = User::query()->whereIn('ID', $this->users);
@@ -298,6 +302,11 @@ class ExportResult extends Component
                 $usersQuery->orWhereHas('companyEmployee', function ($q) use ($companies) {
                     $q->whereIn('company_id', $companies);
                 });
+                // Former members of the picked companies too: their entries from their time there count.
+                $former = collect($companies)->flatMap(fn ($c) => \App\Services\CompanyMembershipService::userIdsEverIn((int) $c))->unique()->values()->all();
+                if ($former !== []) {
+                    $usersQuery->orWhereIn('ID', $former);
+                }
             }
             $user_ids = $usersQuery->pluck('id')->toArray();
             $this->userLists = $usersQuery->get();
@@ -991,9 +1000,15 @@ class ExportResult extends Component
      */
     private function entriesOfThisCompany($query)
     {
-        return $this->isCompanyDashboard && $this->lockedCompanyId
-            ? \App\Services\CompanyMembershipService::limitEntriesToCompany($query, (int) $this->lockedCompanyId)
-            : $query;
+        if ($this->isCompanyDashboard && $this->lockedCompanyId) {
+            return \App\Services\CompanyMembershipService::limitEntriesToCompany($query, (int) $this->lockedCompanyId);
+        }
+
+        // Report page with companies picked: only the entries that belong to those companies,
+        // plus everything of the people picked by name.
+        $companies = is_array($this->companies) ? $this->companies : [];
+
+        return \App\Services\CompanyMembershipService::limitEntriesToCompanies($query, $companies, is_array($this->users) ? $this->users : []);
     }
 
     private function dashboardUserIds(): array
@@ -1015,6 +1030,8 @@ class ExportResult extends Component
 
         // Members now and former members: a person who moved away keeps their past entries here,
         // and the entries are limited to the time they were in this company (see entriesOfThisCompany()).
+        $this->formerUserIds = \App\Services\CompanyMembershipService::formerUserIds((int) $this->lockedCompanyId);
+
         return \App\Services\CompanyMembershipService::userIdsEverIn((int) $this->lockedCompanyId);
     }
 
@@ -1153,11 +1170,11 @@ class ExportResult extends Component
                 $minUser = $userModels[$minUid] ?? null;
                 $maxUser = $userModels[$maxUid] ?? null;
                 $minMember = [
-                    'name'  => $minUser ? (trim((string) $minUser->display_name) ?: (string) $minUser->user_nicename) : "User #{$minUid}",
+                    'name'  => ($minUser ? (trim((string) $minUser->display_name) ?: (string) $minUser->user_nicename) : "User #{$minUid}") . (in_array((int) $minUid, $this->formerUserIds, true) ? ' (former)' : ''),
                     'score' => min($userScoreMap),
                 ];
                 $maxMember = [
-                    'name'  => $maxUser ? (trim((string) $maxUser->display_name) ?: (string) $maxUser->user_nicename) : "User #{$maxUid}",
+                    'name'  => ($maxUser ? (trim((string) $maxUser->display_name) ?: (string) $maxUser->user_nicename) : "User #{$maxUid}") . (in_array((int) $maxUid, $this->formerUserIds, true) ? ' (former)' : ''),
                     'score' => max($userScoreMap),
                 ];
             }

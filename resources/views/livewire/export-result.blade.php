@@ -486,7 +486,7 @@ document.addEventListener('livewire:init', function () {
                                         }
                                         @endphp
                                         <tr class="border border-gray-200 ">
-                                            <td class="py-4 px-6 border font-bold">{{ $user->user_nicename }}</td>
+                                            <td class="py-4 px-6 border font-bold">{{ $user->user_nicename }}@if(in_array((int) $user->ID, $formerUserIds ?? [], true)) <span title="Has left this company; entries from their time here still count" style="margin-left:.3rem;padding:.05rem .45rem;border-radius:999px;font-size:.7rem;font-weight:600;background:#f3f4f6;color:#6b7280">former</span>@endif</td>
                                             <td class="border py-4 px-6 ">
                                                 {{ $field['ld_course_title'] }}
                                             </td>
@@ -623,7 +623,7 @@ document.addEventListener('livewire:init', function () {
                                 $wt = $workTypeByUser[$user->ID] ?? '';
                             @endphp
                             <tr class="border border-gray-200 ">
-                                <td class="py-4 px-6 border font-bold">{{ $user->user_nicename }}</td>
+                                <td class="py-4 px-6 border font-bold">{{ $user->user_nicename }}@if(in_array((int) $user->ID, $formerUserIds ?? [], true)) <span title="Has left this company; entries from their time here still count" style="margin-left:.3rem;padding:.05rem .45rem;border-radius:999px;font-size:.7rem;font-weight:600;background:#f3f4f6;color:#6b7280">former</span>@endif</td>
                                 <td class="py-4 px-6 border">{{ $wt !== '' ? $wt : '-' }}</td>
                                 @foreach($field_target as $form_id=>$field)
                                     @isset($field['title'])
