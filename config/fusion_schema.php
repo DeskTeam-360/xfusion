@@ -19,6 +19,7 @@ return [
     // Not listed: the activity log (WpViewAllLog) — it declares no table name, so its real name is unknown here.
     'laravel' => [
         'wp_company_employees' => ['user_id', 'company_id'],
+        'wp_company_memberships' => ['user_id', 'company_id', 'joined_at', 'left_at'],
         'wp_gf_entry' => ['form_id', 'post_id', 'date_created', 'date_updated', 'is_starred', 'is_read', 'ip', 'source_url', 'user_agent', 'currency', 'payment_status', 'payment_date', 'payment_amount', 'payment_method', 'is_fulfilled', 'transaction_id', 'created_by', 'transaction_type', 'status'],
         'wp_gf_entry_meta' => ['form_id', 'entry_id', 'meta_key', 'meta_value', 'item_index'],
         'wp_gf_form' => ['title', 'date_created', 'date_updated', 'is_active', 'is_trash'],

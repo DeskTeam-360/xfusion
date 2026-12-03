@@ -161,6 +161,8 @@ class User extends Component
             CompanyEmployee::where('user_id', $this->dataId)->delete();
             WpUserMeta::where('user_id', $user->ID)->where('meta_key','company')->delete();
         }
+        // A bulk delete fires no model event: record the leave (and the join above) in the history.
+        \App\Services\CompanyMembershipService::sync((int) $user->ID);
 
         $this->updateOrCreateMeta('last_name', $this->last_name);
         $this->updateOrCreateMeta('first_name', $this->first_name);

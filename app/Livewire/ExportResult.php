@@ -364,6 +364,7 @@ class ExportResult extends Component
         $entries = WpGfEntryMeta::whereIn('form_id', $form_ids)->whereHas('wpGfEntry', function ($q) use ($user_ids) {
             $q->whereIn('created_by', $user_ids)
                 ->whereIn('status', ['active', 'Active', 'ACTIVE']);
+            $this->entriesOfThisCompany($q);
         })->get();
         $results = [];
         foreach ($entries as $entry) {
@@ -984,6 +985,17 @@ class ExportResult extends Component
      *
      * @return list<int>
      */
+    /**
+     * On a company's dashboard: only the entries that belong to that company (stamped with it, or
+     * submitted while the person was a member). Elsewhere the query is left as it is.
+     */
+    private function entriesOfThisCompany($query)
+    {
+        return $this->isCompanyDashboard && $this->lockedCompanyId
+            ? \App\Services\CompanyMembershipService::limitEntriesToCompany($query, (int) $this->lockedCompanyId)
+            : $query;
+    }
+
     private function dashboardUserIds(): array
     {
         if ($this->lockedCompanyId === null) {
@@ -1001,14 +1013,9 @@ class ExportResult extends Component
                 ->all();
         }
 
-        return CompanyEmployee::query()
-            ->where('company_id', $this->lockedCompanyId)
-            ->pluck('user_id')
-            ->filter()
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
+        // Members now and former members: a person who moved away keeps their past entries here,
+        // and the entries are limited to the time they were in this company (see entriesOfThisCompany()).
+        return \App\Services\CompanyMembershipService::userIdsEverIn((int) $this->lockedCompanyId);
     }
 
     public function refreshGauges(): void
@@ -1047,7 +1054,7 @@ class ExportResult extends Component
 
         // Latest entry per user per form (take highest id = most recent).
         $latestEntryMap = []; // [user_id][form_id] => entry_id
-        \App\Models\WpGfEntry::query()
+        $this->entriesOfThisCompany(\App\Models\WpGfEntry::query())
             ->whereIn('form_id', $allFormIds)
             ->whereIn('created_by', $userIds)
             ->whereIn('status', ['active', 'Active', 'ACTIVE'])

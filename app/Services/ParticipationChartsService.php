@@ -77,14 +77,8 @@ final class ParticipationChartsService
             ];
         }
 
-        $employeeUserIds = CompanyEmployee::query()
-            ->where('company_id', $companyId)
-            ->pluck('user_id')
-            ->filter()
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
+        // Members now and former members; their entries are limited to their time in this company below.
+        $employeeUserIds = \App\Services\CompanyMembershipService::userIdsEverIn($companyId);
 
         $userLists = $employeeUserIds !== []
             ? User::query()->whereIn('ID', $employeeUserIds)->get()
@@ -148,9 +142,10 @@ final class ParticipationChartsService
 
         self::sortFieldTargetByCourseGroupOrder($fieldTarget);
 
-        $entries = WpGfEntryMeta::whereIn('form_id', $formIds)->whereHas('wpGfEntry', function ($q) use ($userIds) {
+        $entries = WpGfEntryMeta::whereIn('form_id', $formIds)->whereHas('wpGfEntry', function ($q) use ($userIds, $companyId) {
             $q->whereIn('created_by', $userIds)
                 ->whereIn('status', ['active', 'Active', 'ACTIVE']);
+            \App\Services\CompanyMembershipService::limitEntriesToCompany($q, $companyId);
         })->get();
 
         $results = [];

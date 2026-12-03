@@ -137,8 +137,13 @@ class CompanyController extends Controller
             abort(404);
         }
 
-        $companyEmployees = $company->companyEmployees()->get()->pluck('user_id')->toArray();
-        $companyEmployeesEntries = \App\Models\WpGfEntry::whereIn('created_by', $companyEmployees)->where('status', 'Active')->get();
+        // Entries that belong to this company: by its members now and former members, only from their
+        // time here (a person who moved in brings nothing; a person who left leaves theirs).
+        $companyEmployees = \App\Services\CompanyMembershipService::userIdsEverIn((int) $company->id);
+        $companyEmployeesEntries = \App\Services\CompanyMembershipService::limitEntriesToCompany(
+            \App\Models\WpGfEntry::whereIn('created_by', $companyEmployees)->where('status', 'Active'),
+            (int) $company->id
+        )->get(['id']);
 
         $fusionActivity = [
             [
