@@ -43,6 +43,17 @@ class UserDetail extends Component
     public array $identity = [];
 
     /**
+     * Where this person has been: one row per stay in a company, with how many of their entries count
+     * for that company (see App\Services\CompanyMembershipService). Empty until the history table exists.
+     *
+     * @var list<array{company: string, joined: ?string, left: ?string, counted: int}>
+     */
+    public array $companyHistory = [];
+
+    /** All their active entries, and how many carry a company stamp. @var array{total: int, stamped: int} */
+    public array $entryTotals = ['total' => 0, 'stamped' => 0];
+
+    /**
      * @var list<array{course_id: int, title: string, completed: int, total: int, percent: int}>
      */
     public array $courseProgress = [];
@@ -83,6 +94,8 @@ class UserDetail extends Component
                 $company = $c !== null ? (string) $c->title : 'Company not found';
             }
         }
+
+        $this->loadCompanyHistory();
 
         $this->identity = [
             'name' => $fullName !== '' ? $fullName : (string) ($u->display_name ?? $u->user_nicename ?? ''),
@@ -561,6 +574,40 @@ class UserDetail extends Component
         }
 
         return $rows;
+    }
+
+    private function loadCompanyHistory(): void
+    {
+        $active = fn () => WpGfEntry::query()->where('created_by', $this->userId)->whereIn('status', ['active', 'Active', 'ACTIVE']);
+
+        $this->entryTotals = [
+            'total' => (int) $active()->count(),
+            'stamped' => (int) $active()->whereExists(function ($q) {
+                $q->selectRaw('1')->from('gf_entry_meta as xh')
+                    ->whereColumn('xh.entry_id', 'gf_entry.id')
+                    ->where('xh.meta_key', \App\Services\CompanyMembershipService::ENTRY_COMPANY_META);
+            })->count(),
+        ];
+
+        if (! \App\Services\CompanyMembershipService::ready()) {
+            return;
+        }
+
+        $stays = \App\Models\CompanyMembership::query()->with('company:id,title')
+            ->where('user_id', $this->userId)->orderBy('joined_at')->get();
+
+        $counted = [];
+        foreach ($stays as $stay) {
+            $cid = (int) $stay->company_id;
+            $counted[$cid] ??= (int) \App\Services\CompanyMembershipService::limitEntriesToCompany($active(), $cid)->count();
+
+            $this->companyHistory[] = [
+                'company' => $stay->company?->title ?? ('Company #'.$cid),
+                'joined' => $stay->joined_at ? (string) $stay->joined_at : null,
+                'left' => $stay->left_at ? (string) $stay->left_at : null,
+                'counted' => $counted[$cid],
+            ];
+        }
     }
 
     /** Group ids whose field table is open. @var list<int> */

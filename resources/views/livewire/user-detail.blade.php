@@ -50,6 +50,50 @@
         </div>
     </section>
 
+    {{-- ===== Company history (who sees which entries) ===== --}}
+    <section class="card shadow-md">
+        <div class="card-body">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.75rem">
+                <h2 class="text-dark dark:text-white" style="margin:0;font-size:1.1rem;font-weight:600">Company history</h2>
+                <span class="text-muted dark:text-darklink" style="font-size:.8rem">{{ number_format($entryTotals['total']) }} active entries, {{ number_format($entryTotals['stamped']) }} stamped with a company</span>
+            </div>
+            <p class="text-muted dark:text-darklink" style="margin:0 0 1rem;font-size:.82rem">
+                This page always shows all of this person's data. A company's pages (dashboard, Company detail, Report) count only the entries in the last column: entries stamped with that company, or made while the person was in it.
+            </p>
+            @if(count($companyHistory) === 0)
+                <p class="text-muted dark:text-darklink" style="margin:0;font-size:.88rem">No company history recorded yet (the history table is missing, or this person has never been in a company).</p>
+            @else
+                <div style="overflow-x:auto">
+                    <table style="width:100%;border-collapse:collapse;font-size:.86rem">
+                        <thead>
+                            <tr style="border-bottom:2px solid #e5e7eb">
+                                <th class="text-muted dark:text-darklink" style="text-align:left;padding:.5rem .6rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em">Company</th>
+                                <th class="text-muted dark:text-darklink" style="text-align:left;padding:.5rem .6rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em">Joined (UTC)</th>
+                                <th class="text-muted dark:text-darklink" style="text-align:left;padding:.5rem .6rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em">Left (UTC)</th>
+                                <th class="text-muted dark:text-darklink" style="text-align:right;padding:.5rem .6rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em">Entries counted for this company</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($companyHistory as $stay)
+                                <tr style="border-bottom:1px solid #f3f4f6">
+                                    <td class="text-dark dark:text-white" style="padding:.55rem .6rem;font-weight:600">
+                                        {{ $stay['company'] }}
+                                        @if($stay['left'] === null)
+                                            <span style="margin-left:.35rem;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;background:#dcfce7;color:#166534">current</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-dark dark:text-white" style="padding:.55rem .6rem;white-space:nowrap">{{ $stay['joined'] ?? '—' }}</td>
+                                    <td class="text-dark dark:text-white" style="padding:.55rem .6rem;white-space:nowrap">{{ $stay['left'] ?? '—' }}</td>
+                                    <td class="text-dark dark:text-white" style="padding:.55rem .6rem;text-align:right;font-weight:700;font-variant-numeric:tabular-nums">{{ number_format($stay['counted']) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </section>
+
     {{-- ===== At a glance ===== --}}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1rem">
         @foreach([
