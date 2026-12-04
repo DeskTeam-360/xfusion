@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Keeps the membership history (wp_company_memberships) in step with who is in which company
+ * Keeps the membership history (wp_xfusion_company_memberships) in step with who is in which company
  * (wp_company_employees), and answers "which entries belong to this company".
  *
  * A person who moves from A to B: their stay in A is closed (left_at = now) and a stay in B opens.
@@ -21,12 +21,12 @@ class CompanyMembershipService
 {
     public const ENTRY_COMPANY_META = 'xfusion_company_id';
 
-    /** Is the history table there? (Until database/sql/wp_company_memberships.sql is run, everything works as before.) */
+    /** Is the history table there? (Until database/sql/wp_xfusion_company_memberships.sql is run, everything works as before.) */
     public static function ready(): bool
     {
         static $ready = null;
 
-        return $ready ??= rescue(fn () => Schema::connection('wordpress')->hasTable('company_memberships'), false, false);
+        return $ready ??= rescue(fn () => Schema::connection('wordpress')->hasTable('xfusion_company_memberships'), false, false);
     }
 
     /**
@@ -156,7 +156,7 @@ class CompanyMembershipService
                         ->whereColumn('xcm2.entry_id', 'gf_entry.id')
                         ->where('xcm2.meta_key', $meta);
                 })->whereExists(function ($s) use ($companyId) {
-                    $s->selectRaw('1')->from('company_memberships as xm')
+                    $s->selectRaw('1')->from('xfusion_company_memberships as xm')
                         ->whereColumn('xm.user_id', 'gf_entry.created_by')
                         ->where('xm.company_id', $companyId)
                         ->whereColumn('gf_entry.date_created', '>=', 'xm.joined_at')

@@ -8,7 +8,7 @@
 --
 -- Safe to run more than once.
 
-CREATE TABLE IF NOT EXISTS `wp_company_memberships` (
+CREATE TABLE IF NOT EXISTS `wp_xfusion_company_memberships` (
     `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     `user_id`     BIGINT UNSIGNED NOT NULL,
     `company_id`  BIGINT UNSIGNED NOT NULL,
@@ -17,17 +17,17 @@ CREATE TABLE IF NOT EXISTS `wp_company_memberships` (
     `created_at`  TIMESTAMP       NULL,
     `updated_at`  TIMESTAMP       NULL,
     PRIMARY KEY (`id`),
-    KEY `company_memberships_user` (`user_id`, `left_at`),
-    KEY `company_memberships_company` (`company_id`, `joined_at`)
+    KEY `xfusion_company_memberships_user` (`user_id`, `left_at`),
+    KEY `xfusion_company_memberships_company` (`company_id`, `joined_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Starting point: everyone in a company today is treated as a member since they registered, so every
 -- report shows exactly what it showed before this change. Moves are recorded from now on.
-INSERT INTO `wp_company_memberships` (`user_id`, `company_id`, `joined_at`, `left_at`, `created_at`, `updated_at`)
+INSERT INTO `wp_xfusion_company_memberships` (`user_id`, `company_id`, `joined_at`, `left_at`, `created_at`, `updated_at`)
 SELECT ce.`user_id`, ce.`company_id`, COALESCE(u.`user_registered`, '2000-01-01 00:00:00'), NULL, UTC_TIMESTAMP(), UTC_TIMESTAMP()
 FROM `wp_company_employees` ce
 LEFT JOIN `wp_users` u ON u.`ID` = ce.`user_id`
 WHERE NOT EXISTS (
-    SELECT 1 FROM `wp_company_memberships` m
+    SELECT 1 FROM `wp_xfusion_company_memberships` m
     WHERE m.`user_id` = ce.`user_id` AND m.`company_id` = ce.`company_id` AND m.`left_at` IS NULL
 );
