@@ -75,6 +75,18 @@ class UserDetail extends Component
      */
     public array $scoringGroups = [];
 
+    /**
+     * Whose company's view this page shows: the company the person is in now by default, or one they
+     * were in before (their progress and answers from their time there). Null = no company.
+     */
+    public ?int $viewCompanyId = null;
+
+    /** The company the person is in now (null = none). */
+    public ?int $currentCompanyId = null;
+
+    /** Company whose entries the look-ups below read (set before each build; null = all entries). */
+    private static ?int $scopeCompanyId = null;
+
     public function mount(int|string $user): void
     {
         $this->userId = (int) $user;
@@ -106,15 +118,42 @@ class UserDetail extends Component
             'company' => $company,
         ];
 
-        $progressMeta = $meta->where('meta_key', '=', '_sfwd-course_progress')->first();
-        $raw = [];
-        if ($progressMeta !== null) {
-            $mv = is_object($progressMeta) ? ($progressMeta->meta_value ?? '') : ($progressMeta['meta_value'] ?? '');
-            $un = @unserialize(is_string($mv) ? $mv : '');
-            $raw = is_array($un) ? $un : [];
-        }
+        $this->currentCompanyId = \App\Services\CompanyMembershipService::currentCompanyId($this->userId);
+        $this->viewCompanyId = $this->currentCompanyId;
+        $this->buildForViewedCompany();
+    }
 
-        $this->courseProgress = self::buildCourseProgressRows($raw);
+    /** Show the progress and answers of another company this person was in (or the current one). */
+    public function viewCompany(int $companyId): void
+    {
+        $known = array_map(fn ($row) => (int) ($row['company_id'] ?? 0), $this->companyHistory);
+        if ($companyId === (int) $this->currentCompanyId || in_array($companyId, $known, true)) {
+            $this->viewCompanyId = $companyId;
+            $this->openGroups = [];
+            $this->buildForViewedCompany();
+        }
+    }
+
+    /** Every Livewire request: the field tables read the entries of the company being viewed. */
+    public function hydrate(): void
+    {
+        self::$scopeCompanyId = $this->viewCompanyId;
+    }
+
+    private function buildForViewedCompany(): void
+    {
+        self::$scopeCompanyId = $this->viewCompanyId;
+        self::$entryValueCache = [];
+
+        // The course progress LearnDash uses now belongs to the current company; the progress of a company
+        // the person left was kept in _xfusion_progress_company_{id} when they moved.
+        $key = ($this->viewCompanyId !== null && $this->viewCompanyId !== $this->currentCompanyId)
+            ? \App\Services\CompanyMembershipService::PROGRESS_ARCHIVE_PREFIX.$this->viewCompanyId
+            : \App\Services\CompanyMembershipService::LD_PROGRESS_META;
+        $mv = \App\Models\WpUserMeta::query()->where('user_id', $this->userId)->where('meta_key', $key)->value('meta_value');
+        $un = @unserialize(is_string($mv) ? $mv : '', ['allowed_classes' => false]);
+
+        $this->courseProgress = self::buildCourseProgressRows(is_array($un) ? $un : []);
         $this->scoringGroups = self::buildScoringGroups($this->userId);
     }
 
@@ -694,10 +733,14 @@ class UserDetail extends Component
         }
 
         // The latest entry and all its values are read once per form, not once per field.
-        $cacheKey = $userId.':'.$formId;
+        $cacheKey = $userId.':'.$formId.':'.(self::$scopeCompanyId ?? 'all');
         if (! array_key_exists($cacheKey, self::$entryValueCache)) {
             $values = [];
-            $entry = WpGfEntry::query()
+            $entryQuery = WpGfEntry::query();
+            if (self::$scopeCompanyId !== null) {
+                \App\Services\CompanyMembershipService::limitEntriesToCompany($entryQuery, (int) self::$scopeCompanyId);
+            }
+            $entry = $entryQuery
                 ->where('created_by', $userId)
                 ->where('form_id', $formId)
                 ->whereIn('status', ['active', 'Active', 'ACTIVE'])

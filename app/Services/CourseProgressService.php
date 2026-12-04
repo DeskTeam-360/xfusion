@@ -42,7 +42,12 @@ class CourseProgressService
         $processed = 0;
         $errors = [];
 
-        $entries = WpGfEntry::where('created_by', $userId)->where('status', 'active')->get();
+        // Only the entries of the company the person is in now: someone who moved starts afresh there,
+        // and their entries from the old company do not tick topics again.
+        $entries = CompanyMembershipService::limitEntriesToCurrentCompany(
+            WpGfEntry::where('created_by', $userId)->where('status', 'active'),
+            $userId
+        )->get();
 
         foreach ($entries as $entry) {
             $processed++;

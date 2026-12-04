@@ -86,110 +86,45 @@ Route::get('/fresh-progress/{userId}', function ($userId) {
 })->middleware('auth')->name('fresh-progress');
 
 Route::get('/refresh-all-users', function () {
-    $users = User::all();
-    $totalUsers = $users->count();
+    // Same rules as "Refresh Progress" for one person (CourseProgressService), so a person who moved
+    // company is refreshed from the entries of their current company only.
+    $service = app(CourseProgressService::class);
+    $users = User::query()->pluck('ID');
     $usersUpdated = 0;
     $totalEntries = 0;
     $progressUpdated = 0;
     $allErrors = [];
-    
-    foreach ($users as $user) {
+
+    foreach ($users as $userId) {
         try {
-            $userId=$user->ID;
-            // Get user's course progress meta
-            $userMeta = WpUserMeta::where('user_id', $userId)
-            ->where('meta_key', '=', '_sfwd-course_progress')->first();
-            
-            if (!$userMeta) {
-                continue; // Skip users without course progress
+            $result = $service->refreshForUser((int) $userId);
+            if (! $result['ok']) {
+                continue; // no progress meta yet, or unreadable: nothing to refresh
             }
-            
-            $courseUser = unserialize($userMeta->meta_value);
-            $userUpdatedCount = 0;
-            $userProcessedCount = 0;
-            $userErrors = [];
-            
-            // Get all active WpGfEntry records for this user
-            $activeEntries = WpGfEntry::where('created_by', $userId)
-                ->where('status', 'active')
-                // ->where('is_read', 0)
-                ->get();
-            
-            foreach ($activeEntries as $entry) {
-                $userProcessedCount++;
-                $totalEntries++;
-                
-                // Try to find the topic ID from the source_url
-                $topicId = null;
-                $courseId = null;
-                $lessonId = null;
-                
-                try {
-            
-                    if ($entry->source_url) {
-                        // Extract topic name from URL pattern: %/topics/topic-name/
-                        if (preg_match('/\/topics\/([^\/]+)\//', $entry->source_url, $matches)) {
-                            $topicName = $matches[1];
-                            $topic = WpPost::where('post_name', $topicName)->where('post_type', 'sfwd-topic')->first();
-                            
-                            if ($topic) {
-                                $topicId = $topic->ID;
-                                $lessonId = WpPostMeta::where('post_id', $topicId)->where('meta_key', '=', 'lesson_id')->first()->meta_value;
-                                $courseId = WpPostMeta::where('post_id', $topicId)->where('meta_key', '=', 'course_id')->first()->meta_value;
-                            }
-                        }
-                    }
-
-
-                    // $courseUser[$courseId]['topics'][$lessonId][$topicId] = 1;
-                    // $updatedCount++;
-                    
-                    // Update course progress if we found a topic ID
-                    if ($topicId && isset($courseUser[$courseId]['topics'][$lessonId][$topicId]) && $courseUser[$courseId]['topics'][$lessonId][$topicId] == 0) {
-                        $courseUser[$courseId]['topics'][$lessonId][$topicId] = 1;
-                        $userUpdatedCount++;
-                        $progressUpdated++;
-                    }
-                    
-                    // Mark entry as read
-                    $entry->is_read = 1;
-                    $entry->save();
-                    
-                } catch (Exception $e) {
-                    $userErrors[] = "Error processing entry {$entry->id}: " . $e->getMessage();
-                }
-            }
-            
-            // Update user meta if there were changes
-            if ($userUpdatedCount > 0) {
-                // $userMeta->meta_value = serialize($courseUser);
-                // $userMeta->save();
-                $userMeta->update([
-                    'meta_value' => serialize($courseUser)
-                ]);
+            $totalEntries += (int) ($result['data']['total_entries_processed'] ?? 0);
+            $updated = (int) ($result['data']['progress_entries_updated'] ?? 0);
+            $progressUpdated += $updated;
+            if ($updated > 0) {
                 $usersUpdated++;
             }
-            
-            // Collect errors for this user
-            if (!empty($userErrors)) {
-                $allErrors = array_merge($allErrors, $userErrors);
+            foreach ((array) ($result['data']['list_errors'] ?? []) as $error) {
+                $allErrors[] = "User {$userId}: {$error}";
             }
-            
-        } catch (Exception $e) {
-            $allErrors[] = "Error processing user {$user->ID}: " . $e->getMessage();
+        } catch (\Throwable $e) {
+            $allErrors[] = "Error processing user {$userId}: ".$e->getMessage();
         }
     }
-    
+
     return response()->json([
         'status' => 'success',
         'message' => 'All users progress refresh completed',
         'data' => [
-            'total_users' => $totalUsers,
+            'total_users' => $users->count(),
             'users_updated' => $usersUpdated,
             'total_entries' => $totalEntries,
             'progress_updated' => $progressUpdated,
-            'errors' => $allErrors
-        ]
+            'errors' => $allErrors,
+        ],
     ]);
 })->middleware('admin.or.cron')->name('refresh-all-users');
 

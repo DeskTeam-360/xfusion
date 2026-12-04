@@ -98,6 +98,29 @@
         </div>
     </section>
 
+    {{-- ===== Which company's view ===== --}}
+    @if(count($companyHistory) > 0)
+        @php
+            $viewing = collect($companyHistory)->firstWhere('company_id', $viewCompanyId);
+            $isCurrentView = $viewCompanyId === $currentCompanyId;
+        @endphp
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.75rem 1rem;border-radius:.75rem;border:1px solid {{ $isCurrentView ? '#c7d2fe' : '#fcd34d' }};background:{{ $isCurrentView ? '#eef2ff' : '#fffbeb' }}">
+            <span style="font-size:.85rem;font-weight:600;color:{{ $isCurrentView ? '#3730a3' : '#92400e' }}">
+                Progress and answers below:
+                {{ $viewing['company'] ?? 'no company' }}{{ $isCurrentView ? ' (current company)' : ' (a company this person left)' }}
+            </span>
+            <span style="flex:1"></span>
+            @foreach(collect($companyHistory)->unique('company_id') as $stay)
+                @if(! empty($stay['company_id']))
+                    <button type="button" wire:click="viewCompany({{ $stay['company_id'] }})" wire:loading.attr="disabled"
+                            style="padding:.3rem .8rem;border-radius:999px;font-size:.78rem;font-weight:600;cursor:pointer;border:1px solid {{ $stay['company_id'] === $viewCompanyId ? '#3b5bdb' : '#d1d5db' }};background:{{ $stay['company_id'] === $viewCompanyId ? '#3b5bdb' : '#fff' }};color:{{ $stay['company_id'] === $viewCompanyId ? '#fff' : '#374151' }}">
+                        {{ $stay['company'] }}{{ $stay['left'] === null ? ' · current' : '' }}
+                    </button>
+                @endif
+            @endforeach
+        </div>
+    @endif
+
     {{-- ===== At a glance ===== --}}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1rem">
         @foreach([

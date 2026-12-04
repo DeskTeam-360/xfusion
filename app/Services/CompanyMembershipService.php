@@ -21,6 +21,12 @@ class CompanyMembershipService
 {
     public const ENTRY_COMPANY_META = 'xfusion_company_id';
 
+    /** LearnDash's own course progress (one per person). */
+    public const LD_PROGRESS_META = '_sfwd-course_progress';
+
+    /** A person's course progress kept per company while they are elsewhere: _xfusion_progress_company_{id}. */
+    public const PROGRESS_ARCHIVE_PREFIX = '_xfusion_progress_company_';
+
     /** Is the history table there? (Until database/sql/wp_xfusion_company_memberships.sql is run, everything works as before.) */
     public static function ready(): bool
     {
@@ -46,13 +52,16 @@ class CompanyMembershipService
             $open = CompanyMembership::query()->where('user_id', $userId)->whereNull('left_at')->get();
             $now = now('UTC')->toDateTimeString();
 
+            $left = [];
             foreach ($open as $stay) {
                 if (! in_array((int) $stay->company_id, $current, true)) {
                     $stay->update(['left_at' => $now]);
+                    $left[] = (int) $stay->company_id;
                 }
             }
 
             $openCompanies = $open->pluck('company_id')->map(fn ($id) => (int) $id)->all();
+            $joined = [];
             foreach ($current as $companyId) {
                 if (! in_array($companyId, $openCompanies, true)) {
                     CompanyMembership::query()->create([
@@ -60,12 +69,87 @@ class CompanyMembershipService
                         'company_id' => $companyId,
                         'joined_at' => $now,
                     ]);
+                    $joined[] = $companyId;
                 }
+            }
+
+            // Left every company they were in: their course progress goes with that company, and they
+            // start the next one with the progress they had there before (or none).
+            $stillIn = array_values(array_diff($openCompanies, $left));
+            if ($left !== [] && $stillIn === []) {
+                self::swapProgress($userId, $left, $joined[0] ?? null);
             }
         } catch (\Throwable $e) {
             // Recording history must never stop a save of the person or the company.
             Log::warning("company-membership: sync of user {$userId} failed: ".$e->getMessage());
         }
+    }
+
+    /**
+     * Keep the person's LearnDash progress with the companies they left, and load the progress they
+     * had in the company they join (empty when they were never there). Nothing is deleted: the
+     * progress of each company stays in its own user meta (_xfusion_progress_company_{id}).
+     *
+     * @param  list<int>  $leftCompanyIds
+     */
+    public static function swapProgress(int $userId, array $leftCompanyIds, ?int $joinedCompanyId): void
+    {
+        $meta = \App\Models\WpUserMeta::class;
+        $current = $meta::query()->where('user_id', $userId)->where('meta_key', self::LD_PROGRESS_META)->first();
+        $currentValue = $current?->meta_value;
+
+        foreach ($leftCompanyIds as $companyId) {
+            if ($currentValue === null) {
+                continue;
+            }
+            $meta::query()->updateOrCreate(
+                ['user_id' => $userId, 'meta_key' => self::PROGRESS_ARCHIVE_PREFIX.$companyId],
+                ['meta_value' => $currentValue]
+            );
+        }
+
+        $next = $joinedCompanyId
+            ? $meta::query()->where('user_id', $userId)->where('meta_key', self::PROGRESS_ARCHIVE_PREFIX.$joinedCompanyId)->value('meta_value')
+            : null;
+        $nextValue = $next ?? serialize([]);
+
+        if ($current) {
+            $current->update(['meta_value' => $nextValue]);
+        } elseif ($next !== null) {
+            $meta::query()->create(['user_id' => $userId, 'meta_key' => self::LD_PROGRESS_META, 'meta_value' => $nextValue]);
+        }
+
+        Log::info("company-membership: user {$userId} left ".implode(',', $leftCompanyIds).($joinedCompanyId ? ", joined {$joinedCompanyId}" : '').'; course progress '.($next !== null ? 'restored from that company' : 'starts empty'));
+    }
+
+    /** The company a person is in now (their open stay; the newest when several), or null. */
+    public static function currentCompanyId(int $userId): ?int
+    {
+        if ($userId < 1) {
+            return null;
+        }
+
+        if (self::ready()) {
+            $id = CompanyMembership::query()->where('user_id', $userId)->whereNull('left_at')->orderByDesc('joined_at')->value('company_id');
+            if ($id) {
+                return (int) $id;
+            }
+        }
+
+        $id = CompanyEmployee::query()->where('user_id', $userId)->orderByDesc('id')->value('company_id');
+
+        return $id ? (int) $id : null;
+    }
+
+    /**
+     * A person's own entries, limited to the company they are in now (so a person who moved starts
+     * afresh). A person in no company, or without the history table: all their entries.
+     */
+    public static function limitEntriesToCurrentCompany($query, int $userId)
+    {
+        $companyId = self::currentCompanyId($userId);
+
+        return $companyId && self::ready() ? self::limitEntriesToCompany($query, $companyId) : $query;
     }
 
     /**
