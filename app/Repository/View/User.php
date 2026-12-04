@@ -227,24 +227,81 @@ class User extends \App\Models\User implements View
 
         $toolbar = self::actionToolbarHtml($data, route('user.edit', $data->ID));
 
-        // Last activity = their newest form entry (one small query per row on the page shown).
-        $last = \App\Models\WpGfEntry::query()
+        // Activity: newest form entry + number of entries (one small query per row on the page shown).
+        $stats = \App\Models\WpGfEntry::query()
             ->where('created_by', $data->ID)
             ->where('status', 'active')
-            ->max('date_created');
-        $lastHtml = '<span style="color:#9ca3af">—</span>';
+            ->selectRaw('MAX(date_created) AS last_at, COUNT(*) AS total')
+            ->first();
+        $last = $stats->last_at ?? null;
+        $entryCount = (int) ($stats->total ?? 0);
+
+        $lines = [];
         if ($last) {
             $at = \Illuminate\Support\Carbon::parse($last, 'UTC');
-            $lastHtml = '<span title="' . e($at->format('j M Y H:i') . ' UTC') . '" style="font-size:.8rem;color:#374151;white-space:nowrap">'
+            $days = $at->diffInDays(now());
+            // Green: this week; grey: this month; orange: quiet for over a month.
+            $color = $days <= 7 ? '#16a34a' : ($days <= 30 ? '#6b7280' : '#ea580c');
+            $lines[] = '<span title="' . e($at->format('j M Y H:i') . ' UTC') . '" style="font-size:.8rem;font-weight:600;color:' . $color . ';white-space:nowrap">'
+                . '<span style="display:inline-block;width:.45rem;height:.45rem;border-radius:999px;background:' . $color . ';margin-right:.35rem;vertical-align:middle"></span>'
                 . e($at->diffForHumans()) . '</span>';
+            $lines[] = '<span style="font-size:.72rem;color:#9ca3af;white-space:nowrap">' . number_format($entryCount) . ' ' . ($entryCount === 1 ? 'entry' : 'entries') . '</span>';
+        } else {
+            $lines[] = '<span style="color:#9ca3af">—</span>';
+        }
+
+        // Course progress from LearnDash's saved progress (already loaded with the user's meta).
+        $progressRaw = self::metaScalar($data->meta, '_sfwd-course_progress');
+        $progress = $progressRaw !== '' ? @unserialize($progressRaw, ['allowed_classes' => false]) : null;
+        if (is_array($progress) && $progress !== []) {
+            // Completed topics, counted the way User detail counts them (the percentage lives there).
+            $done = 0;
+            foreach ($progress as $course) {
+                foreach ((array) ($course['topics'] ?? []) as $topics) {
+                    foreach ((array) $topics as $isDone) {
+                        if (! empty($isDone)) {
+                            $done++;
+                        }
+                    }
+                }
+            }
+            if ($done > 0) {
+                $lines[] = '<span style="font-size:.72rem;color:#6b7280;white-space:nowrap">' . $done . ' ' . ($done === 1 ? 'topic' : 'topics') . ' done</span>';
+            }
+        }
+        $lastHtml = '<div style="display:flex;flex-direction:column;gap:.1rem">' . implode('', $lines) . '</div>';
+
+        // Companies the person left (membership history), shown under their company.
+        $leftNames = [];
+        if (\App\Services\CompanyMembershipService::ready()) {
+            $currentId = (int) self::metaScalar($data->meta, 'company');
+            $leftIds = \App\Models\CompanyMembership::query()
+                ->where('user_id', $data->ID)
+                ->whereNotNull('left_at')
+                ->where('company_id', '!=', $currentId)
+                ->orderByDesc('left_at')
+                ->pluck('company_id')->unique()->all();
+            if ($leftIds !== []) {
+                $titles = Company::whereIn('id', $leftIds)->pluck('title', 'id');
+                foreach ($leftIds as $id) {
+                    if (isset($titles[$id])) {
+                        $leftNames[] = $titles[$id];
+                    }
+                }
+            }
+        }
+        $companyHtml = $company === 'Non Company'
+            ? '<span style="color:#9ca3af">No company</span>'
+            : '<span style="font-weight:500">' . e($company) . '</span>';
+        if ($leftNames !== []) {
+            $companyHtml = '<div style="display:flex;flex-direction:column;gap:.15rem">' . $companyHtml
+                . '<span title="Companies this person left" style="font-size:.72rem;color:#92400e">former: ' . e(implode(', ', $leftNames)) . '</span></div>';
         }
 
         return [
             ['type' => 'string', 'data' => $data->ID],
             ['type' => 'raw_html', 'data' => $employeeHtml],
-            ['type' => 'raw_html', 'data' => $company === 'Non Company'
-                ? '<span style="color:#9ca3af">No company</span>'
-                : '<span style="font-weight:500">' . e($company) . '</span>'],
+            ['type' => 'raw_html', 'data' => $companyHtml],
             ['type' => 'raw_html', 'data' => $lastHtml],
             ['type' => 'raw_html', 'text-align' => 'center', 'data' => $keapHtml],
             ['type' => 'raw_html', 'class' => 'admin-table__cell-actions', 'data' => $toolbar],
