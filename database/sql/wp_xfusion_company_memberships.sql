@@ -21,13 +21,22 @@ CREATE TABLE IF NOT EXISTS `wp_xfusion_company_memberships` (
     KEY `xfusion_company_memberships_company` (`company_id`, `joined_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Starting point: everyone in a company today is treated as a member since they registered, so every
--- report shows exactly what it showed before this change. Moves are recorded from now on.
+-- Starting point: everyone in a company today is treated as a member "since always" (2000-01-01), so
+-- every report shows exactly what it showed before this change. Moves are recorded from now on.
+-- (Not the registration date: on the sandbox, accounts were re-created after their entries were made,
+-- so a start at user_registered left all older entries outside every company.)
 INSERT INTO `wp_xfusion_company_memberships` (`user_id`, `company_id`, `joined_at`, `left_at`, `created_at`, `updated_at`)
-SELECT ce.`user_id`, ce.`company_id`, COALESCE(u.`user_registered`, '2000-01-01 00:00:00'), NULL, UTC_TIMESTAMP(), UTC_TIMESTAMP()
+SELECT ce.`user_id`, ce.`company_id`, '2000-01-01 00:00:00', NULL, UTC_TIMESTAMP(), UTC_TIMESTAMP()
 FROM `wp_company_employees` ce
-LEFT JOIN `wp_users` u ON u.`ID` = ce.`user_id`
 WHERE NOT EXISTS (
     SELECT 1 FROM `wp_xfusion_company_memberships` m
     WHERE m.`user_id` = ce.`user_id` AND m.`company_id` = ce.`company_id` AND m.`left_at` IS NULL
 );
+
+-- Repair for a table filled by the first version of this file, which started each stay at the
+-- registration date: move those starting points back to 2000-01-01. Only rows whose start equals the
+-- person's registration date are touched (stays recorded later, when someone joined, are left alone).
+UPDATE `wp_xfusion_company_memberships` m
+JOIN `wp_users` u ON u.`ID` = m.`user_id`
+SET m.`joined_at` = '2000-01-01 00:00:00'
+WHERE m.`joined_at` = u.`user_registered`;
