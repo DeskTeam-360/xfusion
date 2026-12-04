@@ -602,6 +602,7 @@ class UserDetail extends Component
             $counted[$cid] ??= (int) \App\Services\CompanyMembershipService::limitEntriesToCompany($active(), $cid)->count();
 
             $this->companyHistory[] = [
+                'company_id' => $stay->company ? $cid : null, // null when the company no longer exists
                 'company' => $stay->company?->title ?? ('Company #'.$cid),
                 'joined' => $stay->joined_at ? (string) $stay->joined_at : null,
                 'left' => $stay->left_at ? (string) $stay->left_at : null,

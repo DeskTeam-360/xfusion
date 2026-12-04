@@ -77,7 +77,11 @@
                             @foreach($companyHistory as $stay)
                                 <tr style="border-bottom:1px solid #f3f4f6">
                                     <td class="text-dark dark:text-white" style="padding:.55rem .6rem;font-weight:600">
-                                        {{ $stay['company'] }}
+                                        @if(! empty($stay['company_id']))
+                                            <a href="{{ route('company.dashboard', $stay['company_id']) }}" title="Open this company's dashboard" style="color:#3b5bdb;text-decoration:none">{{ $stay['company'] }} <span aria-hidden="true">&rarr;</span></a>
+                                        @else
+                                            {{ $stay['company'] }}
+                                        @endif
                                         @if($stay['left'] === null)
                                             <span style="margin-left:.35rem;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;background:#dcfce7;color:#166534">current</span>
                                         @endif
