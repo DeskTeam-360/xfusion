@@ -29,7 +29,49 @@ class Master extends Component
     public $sortAsc = false;
     public $search = '';
     protected $paginationTheme = 'tailwind';
-    protected $listeners = ["deleteItem" => "delete_item", 'delete' => 'delete','trash'=>'trash','trashItem'=>'trash_item'];
+    protected $listeners = ["deleteItem" => "delete_item", 'delete' => 'delete','trash'=>'trash','trashItem'=>'trash_item', 'removeFromCompany' => 'removeFromCompany'];
+
+    /** The user a "Remove from company" confirmation is about. */
+    public ?int $removeUserId = null;
+
+    /**
+     * Ask before taking a person out of their company. Unlike Delete, the account and every entry stay:
+     * the company keeps counting their entries from their time there (they show as "former").
+     */
+    public function removeFromCompanyItem($id): void
+    {
+        if (\App\Support\CompanyAdmin::isCompanyAdminPortalUser(\Illuminate\Support\Facades\Auth::user())) {
+            return;
+        }
+        $user = \App\Models\User::find((int) $id);
+        if (! $user) {
+            return;
+        }
+        $this->removeUserId = (int) $id;
+        $this->dispatch('swal:confirm', data: [
+            'icon' => 'question',
+            'title' => 'Remove from company?',
+            'text' => 'The account and all its answers stay. The company keeps counting this person\'s past entries (shown as former); new entries no longer count for it.',
+            'confirmText' => 'Remove from company',
+            'method' => 'removeFromCompany',
+        ]);
+    }
+
+    public function removeFromCompany(): void
+    {
+        $id = $this->removeUserId;
+        $this->removeUserId = null;
+        if ($id === null || \App\Support\CompanyAdmin::isCompanyAdminPortalUser(\Illuminate\Support\Facades\Auth::user())) {
+            return;
+        }
+
+        \App\Models\CompanyEmployee::where('user_id', $id)->delete();
+        \App\Models\WpUserMeta::where('user_id', $id)->where('meta_key', 'company')->delete();
+        // A bulk delete fires no model event: record the leave in the membership history.
+        \App\Services\CompanyMembershipService::sync($id);
+
+        $this->toastAlert('success', 'Removed from company');
+    }
 
     // A new search, filter or page size starts again at page 1 (it used to stay on e.g. page 8 and show nothing).
     public function updatingSearch(): void

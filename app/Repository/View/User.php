@@ -343,7 +343,10 @@ class User extends \App\Models\User implements View
             $items[] = ['label' => 'Export password to Keap', 'href' => route('export-password-to-keap')];
         }
         $items[] = ['label' => '-'];
-        $items[] = ['label' => 'Delete', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->ID})'"];
+        if ($data->meta->where('meta_key', '=', 'company')->first() !== null) {
+            $items[] = ['label' => 'Remove from company', 'attrs' => "wire:click.prevent='removeFromCompanyItem({$data->ID})'"];
+        }
+        $items[] = ['label' => 'Delete account', 'danger' => true, 'attrs' => "wire:click.prevent='deleteItem({$data->ID})'"];
 
         return RowMenu::html(
             RowMenu::button('Detail', $linkDetail, 'soft')
