@@ -34,9 +34,11 @@ WHERE NOT EXISTS (
 );
 
 -- Repair for a table filled by the first version of this file, which started each stay at the
--- registration date: move those starting points back to 2000-01-01. Only rows whose start equals the
--- person's registration date are touched (stays recorded later, when someone joined, are left alone).
-UPDATE `wp_xfusion_company_memberships` m
-JOIN `wp_users` u ON u.`ID` = m.`user_id`
-SET m.`joined_at` = '2000-01-01 00:00:00'
-WHERE m.`joined_at` = u.`user_registered`;
+-- registration date: move those starting points back to 2000-01-01. Those rows are recognised by a start
+-- long before the row was written; a stay recorded when someone really joined starts when it was written,
+-- so it is left alone.
+UPDATE `wp_xfusion_company_memberships`
+SET `joined_at` = '2000-01-01 00:00:00'
+WHERE `joined_at` > '2000-01-01 00:00:00'
+  AND `created_at` IS NOT NULL
+  AND `joined_at` < `created_at` - INTERVAL 1 DAY;
