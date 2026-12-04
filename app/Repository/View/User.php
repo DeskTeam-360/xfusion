@@ -179,10 +179,9 @@ class User extends \App\Models\User implements View
     {
         return [
             ['label' => '#', 'sort' => 'ID', 'width' => '4rem'],
-            ['label' => 'Employee', 'sort' => 'user_nicename', 'width' => '20%'],
-            ['label' => 'Email', 'sort' => 'user_email', 'width' => '24%'],
-            ['label' => 'Company', 'width' => '18%'],
-            ['label' => 'Role & Keap', 'width' => '18%'],
+            ['label' => 'Employee', 'sort' => 'user_nicename'],
+            ['label' => 'Company', 'width' => '20%'],
+            ['label' => 'Keap', 'width' => '5rem', 'text-align' => 'center'],
             ['label' => 'Actions', 'width' => '16.5rem', 'text-align' => 'right', 'class' => 'admin-table__col-actions'],
         ];
     }
@@ -212,32 +211,28 @@ class User extends \App\Models\User implements View
             $company = $c !== null ? $c->title : 'Company has been deleted';
         }
 
-        $employeeHtml = '<div class="admin-table-user">'
+        // Name, email and role in one cell; Keap as a small tick.
+        $employeeHtml = '<div class="admin-table-user" style="display:flex;flex-direction:column;gap:.15rem">'
             . '<div class="font-semibold leading-snug text-dark dark:text-white">' . e($fullName) . '</div>'
-            . '<div class="text-xs text-warning">' . e($data->user_login ?? '') . '</div>'
-            . '</div>';
-
-        $dot = $keapClass === 'text-success' ? '#16a34a' : '#dc2626';
-        $statusHtml = '<div style="display:flex;flex-direction:column;align-items:flex-start;gap:.35rem">'
+            . '<div style="font-size:.78rem;color:#6b7280;overflow-wrap:anywhere">' . e($data->user_email ?? '') . '</div>'
             . ($role !== ''
-                ? '<span style="padding:.1rem .6rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#e0e7ff;color:#3730a3;line-height:1.4">' . e($role) . '</span>'
-                : '<span style="color:#9ca3af">—</span>')
-            . '<span style="display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;color:#4b5563">'
-            . '<span style="width:.5rem;height:.5rem;border-radius:999px;background:' . $dot . '"></span>' . e($keapLabel) . '</span>'
+                ? '<div><span style="display:inline-block;margin-top:.2rem;padding:.05rem .55rem;border-radius:999px;font-size:.7rem;font-weight:600;background:#e0e7ff;color:#3730a3;line-height:1.5">' . e($role) . '</span></div>'
+                : '')
             . '</div>';
 
-        $emailHtml = '<span style="overflow-wrap:anywhere;color:#374151">' . e($data->user_email ?? '—') . '</span>';
+        $keapHtml = $keapClass === 'text-success'
+            ? '<span title="Connected to Keap" style="color:#16a34a;font-weight:700;font-size:1rem">&#10003;</span>'
+            : '<span title="Not connected to Keap" style="color:#d1d5db;font-size:1rem">&#10005;</span>';
 
         $toolbar = self::actionToolbarHtml($data, route('user.edit', $data->ID));
 
         return [
             ['type' => 'string', 'data' => $data->ID],
             ['type' => 'raw_html', 'data' => $employeeHtml],
-            ['type' => 'raw_html', 'data' => $emailHtml],
             ['type' => 'raw_html', 'data' => $company === 'Non Company'
                 ? '<span style="color:#9ca3af">No company</span>'
                 : '<span style="font-weight:500">' . e($company) . '</span>'],
-            ['type' => 'raw_html', 'data' => $statusHtml],
+            ['type' => 'raw_html', 'text-align' => 'center', 'data' => $keapHtml],
             ['type' => 'raw_html', 'class' => 'admin-table__cell-actions', 'data' => $toolbar],
         ];
     }
