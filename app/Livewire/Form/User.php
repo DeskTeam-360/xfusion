@@ -114,7 +114,7 @@ class User extends Component
             'user_nicename'   => $this->username,
             'user_email'      => $this->email,
             'user_url'        => $this->website ?? 'http://' . $this->first_name,
-            'user_registered' => Carbon::now()->toDateTimeString(),
+            // user_registered is the sign-up date: editing must not move it.
             'user_status'     => 0,
             'display_name'    => $this->first_name . ' ' . $this->last_name,
         ],);
@@ -138,7 +138,9 @@ class User extends Component
 
         $currentTag = array_merge($currentTag, [1960],);
 
-        $contact = $this->updateContact();
+        // Keap only for people with Keap integration on: a save no longer creates or tags a Keap
+        // contact for everyone else.
+        $contact = $this->keapIntegration ? $this->updateContact() : null;
 
         // $currentTag = remove duplicate $currentTag
         $currentTag = array_unique($currentTag);
@@ -151,12 +153,16 @@ class User extends Component
 
             $this->updateOrCreateMeta('company', $this->company_id,);
 
-            CompanyEmployee::where('user_id', $this->dataId)->delete();
+            // Same company as now: leave the employee row alone (no leave / re-join in the history).
+            $rows = CompanyEmployee::where('user_id', $this->dataId)->pluck('company_id')->map(fn ($c) => (int) $c)->all();
+            if ($rows !== [(int) $this->company_id]) {
+                CompanyEmployee::where('user_id', $this->dataId)->delete();
 
-            \App\Repository\View\CompanyEmployee::create([
-                'user_id' => $user->ID,
-                'company_id' => $this->company_id
-            ]);
+                \App\Repository\View\CompanyEmployee::create([
+                    'user_id' => $user->ID,
+                    'company_id' => $this->company_id
+                ]);
+            }
         }else{
             CompanyEmployee::where('user_id', $this->dataId)->delete();
             WpUserMeta::where('user_id', $user->ID)->where('meta_key','company')->delete();
@@ -187,9 +193,9 @@ class User extends Component
             if ($this->keapMailSend) {
                 $this->keapMailSend($contactId);
             }
+        } elseif (! $this->keapIntegration) {
+            $this->updateOrCreateMeta('keap_status', false);
         }
-
-
 
         $this->dispatch('swal:alert', data: [
             'icon'  => 'success',
