@@ -181,6 +181,7 @@ class User extends \App\Models\User implements View
             ['label' => '#', 'sort' => 'ID', 'width' => '4rem'],
             ['label' => 'Employee', 'sort' => 'user_nicename'],
             ['label' => 'Company', 'width' => '20%'],
+            ['label' => 'Last activity', 'width' => '8rem'],
             ['label' => 'Keap', 'width' => '5rem', 'text-align' => 'center'],
             ['label' => 'Actions', 'width' => '16.5rem', 'text-align' => 'right', 'class' => 'admin-table__col-actions'],
         ];
@@ -226,12 +227,25 @@ class User extends \App\Models\User implements View
 
         $toolbar = self::actionToolbarHtml($data, route('user.edit', $data->ID));
 
+        // Last activity = their newest form entry (one small query per row on the page shown).
+        $last = \App\Models\WpGfEntry::query()
+            ->where('created_by', $data->ID)
+            ->where('status', 'active')
+            ->max('date_created');
+        $lastHtml = '<span style="color:#9ca3af">—</span>';
+        if ($last) {
+            $at = \Illuminate\Support\Carbon::parse($last, 'UTC');
+            $lastHtml = '<span title="' . e($at->format('j M Y H:i') . ' UTC') . '" style="font-size:.8rem;color:#374151;white-space:nowrap">'
+                . e($at->diffForHumans()) . '</span>';
+        }
+
         return [
             ['type' => 'string', 'data' => $data->ID],
             ['type' => 'raw_html', 'data' => $employeeHtml],
             ['type' => 'raw_html', 'data' => $company === 'Non Company'
                 ? '<span style="color:#9ca3af">No company</span>'
                 : '<span style="font-weight:500">' . e($company) . '</span>'],
+            ['type' => 'raw_html', 'data' => $lastHtml],
             ['type' => 'raw_html', 'text-align' => 'center', 'data' => $keapHtml],
             ['type' => 'raw_html', 'class' => 'admin-table__cell-actions', 'data' => $toolbar],
         ];
