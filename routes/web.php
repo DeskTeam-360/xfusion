@@ -128,7 +128,8 @@ Route::get('/refresh-all-users', function () {
     ]);
 })->middleware('admin.or.cron')->name('refresh-all-users');
 
-Route::middleware(['auth',],)->group(function () {
+// Who may open what inside this group: App\Http\Middleware\EnsurePageAccess (deny by default).
+Route::middleware(['auth', \App\Http\Middleware\EnsurePageAccess::class,],)->group(function () {
     // One-time sign-in hand-off to the WordPress site (see App\Support\WpSso).
     Route::get('/wp-sso', \App\Http\Controllers\Admin\WpSsoController::class)->name('wp-sso');
 
