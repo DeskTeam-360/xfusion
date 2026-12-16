@@ -12,7 +12,9 @@
     $grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:0 1.5rem';
     $cancel = $isCreate ? route('company.index') : route('company.show-detail', $dataId);
 @endphp
-<form wire:submit="{{ $action }}">
+<form wire:submit="{{ $action }}"
+      @if(! $isCreate) x-data="{ owner: $wire.user_id }"
+      x-on:submit.capture="if (String($wire.user_id) !== String(owner) && ! confirm('Change the company owner?\n\nThe new owner becomes Admin Company and the current owner becomes Staff Company.')) { $event.preventDefault(); $event.stopImmediatePropagation(); }" @endif>
 
     <x-form-section title="Company" description="What it is called and where it lives on the web."/>
     <div style="{{ $grid }}">
@@ -40,9 +42,9 @@
         </div>
     </div>
 
-    <x-form-section title="Leadership" description="The person who leads this company. They are added as an employee when needed."/>
+    <x-form-section title="Leadership" description="The owner of this company is its Admin Company. There is one per company; a Super Admin cannot be the owner."/>
     <div style="max-width:36rem">
-        <x-select model="user_id" :options="$usersOption" required="true" title="Company leader"/>
+        <x-select model="user_id" :options="$usersOption" required="true" title="Company owner (Admin Company)"/>
         @if($leaderWarning)
             <x-admin.alert type="warning">{{ $leaderWarning }}</x-admin.alert>
         @endif

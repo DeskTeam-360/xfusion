@@ -136,6 +136,19 @@ class Company extends Component
      * the regex for null, so an empty box was rejected even though the
      * label says to leave it empty and let the name become the URL.
      */
+    /** A Super Admin cannot be a company's owner (Admin Company). */
+    private function ownerAllowed(): bool
+    {
+        abort_unless(\App\Support\SystemRole::isSuperAdmin((int) auth()->id()), 403);
+        if (\App\Support\SystemRole::isSuperAdmin((int) $this->user_id)) {
+            $this->addError('user_id', 'This person is a Super Admin. A Super Admin cannot own a company; choose a Staff Company user.');
+
+            return false;
+        }
+
+        return true;
+    }
+
     private function normalizeSlug(): void
     {
         if (! is_string($this->slug) || trim($this->slug) === '') {
@@ -151,6 +164,9 @@ class Company extends Component
     {
         $this->normalizeSlug();
         $this->validate();
+        if (! $this->ownerAllowed()) {
+            return;
+        }
 
         $logoUrl = $this->logo_url != null ? $this->logo_url->store(path: 'public/photos') : '';
         $qrcodeUrl = $this->qrcode_url != null ? $this->qrcode_url->store(path: 'public/qrcode') : '';
@@ -180,6 +196,7 @@ class Company extends Component
 
             return $company;
         });
+        \App\Support\SystemRole::syncLabel((int) $this->user_id);
         // Flashed, not dispatched: a browser event fired right before the redirect is lost with the page.
         session()->flash('swal', ['icon' => 'success', 'title' => 'Successfully added company'.$this->subdomainNote(null, (string) $created->fresh()?->slug), 'timeout' => 6000]);
         $this->redirect(route('company.index'));
@@ -205,6 +222,9 @@ class Company extends Component
         ]);
         $data_compare = \App\Models\Company::find($this->dataId);
         $previousLeaderId = (int) $data_compare->user_id;
+        if ((int) $this->user_id !== $previousLeaderId && ! $this->ownerAllowed()) {
+            return;
+        }
 
         if ($data_compare->logo_url != $this->logo_url) {
             if ($this->logo_url != null) {
@@ -242,6 +262,9 @@ class Company extends Component
             ]);
             \App\Models\User::find($this->user_id)?->saveMeta(['company' => $this->dataId]);
         }
+
+        \App\Support\SystemRole::syncLabel($previousLeaderId);
+        \App\Support\SystemRole::syncLabel((int) $this->user_id);
 
         $slugNow = (string) \App\Models\Company::find($this->dataId)?->slug;
         session()->flash('swal', ['icon' => 'success', 'title' => 'Successfully changed the company'.$this->subdomainNote((string) $data_compare->slug, $slugNow), 'timeout' => 6000]);

@@ -139,7 +139,8 @@ class ImportUser extends Component
         $ur = UserRole::where('title', $row['role'],)->first();
 //        dd($ur,$row['role']);
         if ($ur) {
-            $userMeta['user_role'] = $ur->title;
+            $userMeta['course_package'] = $ur->title;
+            $userMeta['user_role'] = \App\Support\SystemRole::STAFF;
             $userMeta['user_access'] = $ur->accesses;
             $userMeta['access_tags'] = implode(';', json_decode($ur->tag_starter,),);
             $userMeta['access_tags'] = $userMeta['access_tags'] . ';1960';

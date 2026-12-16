@@ -30,7 +30,20 @@
     <x-form-section title="Access and company" description="What this person can open, and which company they belong to."/>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:0 1.5rem;align-items:start">
-    <x-select model="role" :options="$roleOptions" required="true" title="Role"/>
+    <div>
+        @php($viewerIsSuper = \App\Support\SystemRole::isSuperAdmin((int) auth()->id()))
+        @if($action == 'update' && \App\Support\SystemRole::ownsAnyCompany((int) $dataId))
+            <div class="mb-3">
+                <div class="form-label mb-2">Role</div>
+                <p class="form-control bg-gray-50 rounded px-3 py-2 mb-0">Admin Company</p>
+                <p style="margin:.35rem 0 0;font-size:.85rem;color:#374151">This person owns a company. To change that, pick another owner on the company's edit page.</p>
+            </div>
+        @elseif($viewerIsSuper)
+            <x-select model="systemRole" :options="[['value' => 'Staff Company', 'title' => 'Staff Company'], ['value' => 'Super Admin', 'title' => 'Super Admin']]" required="true" title="Role"/>
+            <p style="margin:-.35rem 0 1rem;font-size:.85rem;color:#374151">Super Admin is a full WordPress administrator with access to every company.</p>
+        @endif
+        <x-select model="role" :options="$roleOptions" required="true" title="Course access"/>
+    </div>
 
     <div class="mb-3">
         <label for="f-company" class="form-label mb-2">Company</label>

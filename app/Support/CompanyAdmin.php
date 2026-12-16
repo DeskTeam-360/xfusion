@@ -5,7 +5,7 @@ namespace App\Support;
 use App\Models\User;
 
 /**
- * Access based on WordPress/Corcel meta: user_role = "Company Admin" + company id meta.
+ * Admin Company portal access: the owner (wp_companies.user_id) of the company in their `company` meta.
  */
 final class CompanyAdmin
 {
@@ -42,7 +42,11 @@ final class CompanyAdmin
      */
     public static function isCompanyAdminPortalUser(?User $user): bool
     {
-        return $user !== null && self::portalUserRole($user) === 'Company Admin';
+        if ($user === null || SystemRole::isSuperAdmin((int) $user->ID)) {
+            return false;
+        }
+
+        return SystemRole::ownsCompany((int) $user->ID, (int) self::portalCompanyMetaId($user));
     }
 
     /** Company id from user meta (numeric string or int); null when empty */

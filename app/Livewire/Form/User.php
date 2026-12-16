@@ -5,6 +5,7 @@ namespace App\Livewire\Form;
 use App\Models\CompanyEmployee;
 use App\Models\WpUserMeta;
 use App\Support\CompanyAdmin;
+use App\Support\SystemRole;
 use Carbon\Carbon;
 use Hautelook\Phpass\PasswordHash;
 use KeapGeek\Keap\Facades\Keap;
@@ -40,6 +41,9 @@ class User extends Component
 
     public $company_id=null;
 
+    /** Staff Company or Super Admin. Admin Company is not picked here: it follows the company's owner. */
+    public $systemRole = SystemRole::STAFF;
+
     #[Validate('nullable|max:255')]
     public $work_type = '';
 
@@ -64,6 +68,12 @@ class User extends Component
 
     public function mount()
     {
+        if ($this->companyId !== null) {
+            abort_unless(SystemRole::mayManageUser(Auth::user(), (int) $this->companyId, $this->dataId !== null ? (int) $this->dataId : null), 403);
+        } else {
+            abort_unless(SystemRole::isSuperAdmin((int) Auth::id()), 403);
+        }
+
         $this->optionAccess = [];
 
         foreach (\App\Models\UserRole::get() as $role) {
@@ -89,10 +99,13 @@ class User extends Component
             $this->website = $data->user_url;
 
 
-            $role = $data->meta()->where('meta_key', 'user_role',)->first()->meta_value ?? '';
-            if ($role) {
-                $this->role = \App\Models\UserRole::where('title', $role,)->first()->id;
+            // The course package; before the role migration it was stored in user_role.
+            $package = $data->meta()->where('meta_key', 'course_package')->first()->meta_value
+                ?? $data->meta()->where('meta_key', 'user_role')->first()->meta_value ?? '';
+            if ($package) {
+                $this->role = \App\Models\UserRole::where('title', $package)->first()?->id;
             }
+            $this->systemRole = SystemRole::isSuperAdmin((int) $this->dataId) ? SystemRole::SUPER_ADMIN : SystemRole::STAFF;
             $company = $data->meta()->where('meta_key', 'company',)->first()->meta_value ?? '';
             if ($company) {
                 $this->company_id = $company;
@@ -107,8 +120,48 @@ class User extends Component
         }
     }
 
+    /** Server-side rules for who may save what. False = an error was added and nothing may be written. */
+    private function roleChangeAllowed(): bool
+    {
+        $target = $this->dataId !== null ? (int) $this->dataId : null;
+        $scope = $this->companyId !== null ? (int) $this->companyId : null;
+        abort_unless(SystemRole::mayManageUser(Auth::user(), $scope, $target), 403);
+
+        if (! SystemRole::isSuperAdmin((int) Auth::id())) {
+            abort_if($this->systemRole === SystemRole::SUPER_ADMIN, 403);
+            if ($target !== null) {
+                $this->company_id = $scope; // an Admin Company cannot move people to another company
+            }
+
+            return true;
+        }
+
+        if (! in_array($this->systemRole, [SystemRole::STAFF, SystemRole::SUPER_ADMIN], true)) {
+            $this->addError('systemRole', 'Choose Staff Company or Super Admin.');
+
+            return false;
+        }
+        if ($this->systemRole === SystemRole::SUPER_ADMIN
+            && ($this->createNewCompany || ($target !== null && SystemRole::ownsAnyCompany($target)))) {
+            $this->addError('systemRole', 'A Super Admin cannot be the owner of a company. Choose another owner first.');
+
+            return false;
+        }
+        if ($target !== null && $target === (int) Auth::id() && $this->systemRole !== SystemRole::SUPER_ADMIN) {
+            $this->addError('systemRole', 'You cannot remove your own Super Admin role.');
+
+            return false;
+        }
+
+        return true;
+    }
+
     public function update()
     {
+        if (! $this->roleChangeAllowed()) {
+            return;
+        }
+        $this->validate(['role' => 'required|exists:wp_user_roles,id'], [], ['role' => 'course access']);
         $user = \App\Models\User::find($this->dataId,);
         $user->update([
             'user_nicename'   => $this->username,
@@ -174,8 +227,15 @@ class User extends Component
         $this->updateOrCreateMeta('first_name', $this->first_name);
         $this->updateOrCreateMeta('user_access', $ur->accesses);
         $this->updateOrCreateMeta('access_tags', implode(';', $currentTag));
-        $this->updateOrCreateMeta('user_role', $ur->title);
+        $this->updateOrCreateMeta('course_package', $ur->title);
         $this->updateOrCreateMeta('work_type', $this->work_type ?? '');
+        if (SystemRole::isSuperAdmin((int) Auth::id())) {
+            $wantsSuper = $this->systemRole === SystemRole::SUPER_ADMIN;
+            if ($wantsSuper !== SystemRole::isSuperAdmin((int) $user->ID)) {
+                SystemRole::setSuperAdmin((int) $user->ID, $wantsSuper);
+            }
+        }
+        SystemRole::syncLabel((int) $user->ID);
 
         if(isset($contact['id'])){
             $contactId = $contact['id'];
@@ -277,6 +337,14 @@ class User extends Component
     {
 
         $this->validate();
+        if (! $this->roleChangeAllowed()) {
+            return;
+        }
+        if (! SystemRole::isSuperAdmin((int) Auth::id())) {
+            // An Admin Company only adds staff to their own company.
+            $this->createNewCompany = false;
+            $this->company_id = null;
+        }
 
         if ($this->createNewCompany) {
             if ($this->companyId != null) {
@@ -339,7 +407,7 @@ class User extends Component
 
         $ur = \App\Models\UserRole::find($this->role,);
         if ($ur) {
-            $this->userMeta['user_role'] = $ur->title;
+            $this->userMeta['course_package'] = $ur->title;
             $this->userMeta['user_access'] = $ur->accesses;
             $this->userMeta['access_tags'] = implode(';', json_decode($ur->tag_starter,),);
             $this->userMeta['access_tags'] = $this->userMeta['access_tags'] . ';1960';
@@ -422,6 +490,11 @@ class User extends Component
                 'meta_value' => $meta,
             ],);
         }
+
+        if ($this->systemRole === SystemRole::SUPER_ADMIN && SystemRole::isSuperAdmin((int) Auth::id())) {
+            SystemRole::setSuperAdmin((int) $user->ID, true);
+        }
+        SystemRole::syncLabel((int) $user->ID);
 
         $this->dispatch('swal:alert', data: [
             'icon'  => 'success',
