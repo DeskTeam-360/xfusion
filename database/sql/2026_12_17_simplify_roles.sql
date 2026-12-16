@@ -17,11 +17,13 @@ CREATE TABLE wp_usermeta_roles_backup_20261217 AS
 SELECT * FROM wp_usermeta
 WHERE meta_key IN ('user_role', 'course_package', 'wp_capabilities', 'wp_user_level');
 
--- 2. Keep each person's course package (today it is stored in user_role).
+-- 2. Keep each person's course package. Read from the backup of step 1, so this is still correct
+--    if step 5 has already overwritten user_role. COLLATE: the two tables use different collations.
 INSERT INTO wp_usermeta (user_id, meta_key, meta_value)
 SELECT r.user_id, 'course_package', r.meta_value
-FROM wp_usermeta r
-JOIN wp_user_roles p ON p.title = r.meta_value
+FROM wp_usermeta_roles_backup_20261217 r
+JOIN wp_user_roles p
+  ON CONVERT(p.title USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(r.meta_value USING utf8mb4) COLLATE utf8mb4_unicode_ci
 WHERE r.meta_key = 'user_role'
   AND NOT EXISTS (SELECT 1 FROM wp_usermeta x WHERE x.user_id = r.user_id AND x.meta_key = 'course_package');
 
