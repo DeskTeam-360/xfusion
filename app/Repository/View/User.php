@@ -212,13 +212,10 @@ class User extends \App\Models\User implements View
             $company = $c !== null ? $c->title : 'Company has been deleted';
         }
 
-        // Name, email and role in one cell; Keap as a small tick.
+        // Name and email in one cell (the role sits under the company); Keap as a small tick.
         $employeeHtml = '<div class="admin-table-user" style="display:flex;flex-direction:column;gap:.15rem">'
             . '<div class="font-semibold leading-snug text-dark dark:text-white">' . e($fullName) . '</div>'
             . '<div style="font-size:.78rem;color:#6b7280;overflow-wrap:anywhere">' . e($data->user_email ?? '') . '</div>'
-            . ($role !== ''
-                ? '<div><span style="display:inline-block;margin-top:.2rem;padding:.05rem .55rem;border-radius:999px;font-size:.7rem;font-weight:600;background:#e0e7ff;color:#3730a3;line-height:1.5">' . e($role) . '</span></div>'
-                : '')
             . '</div>';
 
         $keapHtml = $keapClass === 'text-success'
@@ -296,6 +293,10 @@ class User extends \App\Models\User implements View
         if ($leftNames !== []) {
             $companyHtml = '<div style="display:flex;flex-direction:column;gap:.15rem">' . $companyHtml
                 . '<span title="Companies this person left" style="font-size:.72rem;color:#92400e">former: ' . e(implode(', ', $leftNames)) . '</span></div>';
+        }
+        if ($role !== '') {
+            $companyHtml = '<div style="display:flex;flex-direction:column;align-items:flex-start;gap:.2rem">' . $companyHtml
+                . '<span style="display:inline-block;padding:.05rem .55rem;border-radius:999px;font-size:.7rem;font-weight:600;background:#e0e7ff;color:#3730a3;line-height:1.5">' . e($role) . '</span></div>';
         }
 
         return [
