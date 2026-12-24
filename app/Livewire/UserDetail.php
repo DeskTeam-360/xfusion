@@ -115,6 +115,7 @@ class UserDetail extends Component
             'email' => (string) ($u->user_email ?? ''),
             'nicename' => (string) ($u->user_nicename ?? ''),
             'role' => self::metaScalar($meta, 'user_role') ?: '—',
+            'sub_role' => \App\Support\SubRole::label(self::metaScalar($meta, \App\Support\SubRole::META_KEY)),
             'company' => $company,
         ];
 

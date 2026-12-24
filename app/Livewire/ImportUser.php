@@ -141,6 +141,7 @@ class ImportUser extends Component
         if ($ur) {
             $userMeta['course_package'] = $ur->title;
             $userMeta['user_role'] = \App\Support\SystemRole::STAFF;
+            $userMeta['sub_role'] = \App\Support\SubRole::INDIVIDUAL;
             $userMeta['user_access'] = $ur->accesses;
             $userMeta['access_tags'] = implode(';', json_decode($ur->tag_starter,),);
             $userMeta['access_tags'] = $userMeta['access_tags'] . ';1960';

@@ -27,7 +27,7 @@
         <x-input title="Work type" model="work_type" help="Optional. Free text, for example the person's job title."/>
     </div>
 
-    <x-form-section title="Access and company" description="What this person can open, and which company they belong to."/>
+    <x-form-section title="Access and company" description="What this person can open, their sub-role, and which company they belong to."/>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:0 1.5rem;align-items:start">
     <div>
@@ -43,6 +43,8 @@
             <p style="margin:-.35rem 0 1rem;font-size:.85rem;color:#374151">Super Admin is a full WordPress administrator with access to every company.</p>
         @endif
         <x-select model="role" :options="$roleOptions" required="true" title="Course access"/>
+        <x-select model="subRole" :options="\App\Support\SubRole::options()" required="true" title="Sub-role"
+                  help="Company owner, executive, leadership, or individual. Company ownership is still set on the company page."/>
     </div>
 
     <div class="mb-3">

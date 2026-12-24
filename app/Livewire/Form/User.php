@@ -5,6 +5,7 @@ namespace App\Livewire\Form;
 use App\Models\CompanyEmployee;
 use App\Models\WpUserMeta;
 use App\Support\CompanyAdmin;
+use App\Support\SubRole;
 use App\Support\SystemRole;
 use Carbon\Carbon;
 use Hautelook\Phpass\PasswordHash;
@@ -43,6 +44,9 @@ class User extends Component
 
     /** Staff Company or Super Admin. Admin Company is not picked here: it follows the company's owner. */
     public $systemRole = SystemRole::STAFF;
+
+    #[Validate('required|in:company_owner,executive,leadership,individual', as: 'sub-role')]
+    public $subRole = SubRole::INDIVIDUAL;
 
     #[Validate('nullable|max:255')]
     public $work_type = '';
@@ -106,6 +110,7 @@ class User extends Component
                 $this->role = \App\Models\UserRole::where('title', $package)->first()?->id;
             }
             $this->systemRole = SystemRole::isSuperAdmin((int) $this->dataId) ? SystemRole::SUPER_ADMIN : SystemRole::STAFF;
+            $this->subRole = SubRole::of((int) $this->dataId);
             $company = $data->meta()->where('meta_key', 'company',)->first()->meta_value ?? '';
             if ($company) {
                 $this->company_id = $company;
@@ -161,7 +166,10 @@ class User extends Component
         if (! $this->roleChangeAllowed()) {
             return;
         }
-        $this->validate(['role' => 'required|exists:wp_user_roles,id'], [], ['role' => 'course access']);
+        $this->validate([
+            'role' => 'required|exists:wp_user_roles,id',
+            'subRole' => 'required|in:company_owner,executive,leadership,individual',
+        ], [], ['role' => 'course access', 'subRole' => 'sub-role']);
         $user = \App\Models\User::find($this->dataId,);
         $user->update([
             'user_nicename'   => $this->username,
@@ -229,6 +237,7 @@ class User extends Component
         $this->updateOrCreateMeta('access_tags', implode(';', $currentTag));
         $this->updateOrCreateMeta('course_package', $ur->title);
         $this->updateOrCreateMeta('work_type', $this->work_type ?? '');
+        SubRole::save((int) $user->ID, $this->subRole);
         if (SystemRole::isSuperAdmin((int) Auth::id())) {
             $wantsSuper = $this->systemRole === SystemRole::SUPER_ADMIN;
             if ($wantsSuper !== SystemRole::isSuperAdmin((int) $user->ID)) {
@@ -482,6 +491,7 @@ class User extends Component
         }
 
         $this->userMeta['work_type'] = $this->work_type ?? '';
+        $this->userMeta[SubRole::META_KEY] = SubRole::normalize($this->subRole);
 
         foreach ($this->userMeta as $key => $meta) {
             WpUserMeta::create([

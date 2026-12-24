@@ -33,6 +33,9 @@
                         @if(($identity['role'] ?? '—') !== '—')
                             <span style="padding:.15rem .7rem;border-radius:999px;font-size:.78rem;font-weight:600;background:#e0e7ff;color:#3730a3">{{ $identity['role'] }}</span>
                         @endif
+                        @if(($identity['sub_role'] ?? '') !== '')
+                            <span style="padding:.15rem .7rem;border-radius:999px;font-size:.78rem;font-weight:600;background:#e0e7ff;color:#3730a3">{{ $identity['sub_role'] }}</span>
+                        @endif
                         @if(($identity['company'] ?? '—') !== '—')
                             <span style="padding:.15rem .7rem;border-radius:999px;font-size:.78rem;font-weight:600;background:#dcfce7;color:#166534">{{ $identity['company'] }}</span>
                         @endif
