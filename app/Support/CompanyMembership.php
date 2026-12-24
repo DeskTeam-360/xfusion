@@ -9,9 +9,8 @@ use App\Models\CompanyGroupDetail;
 use Illuminate\Support\Collection;
 
 /**
- * Which companies a user is "inside" — the basis for who may SEE an
- * ARP / QBR / ARR list. Seeing is broader than editing: editing stays with
- * the owner (company leader for ARP and ARR, group leader for QBR).
+ * Which companies a user is "inside". Seeing ARP, QBR, ARR, IRR and 1-on-1
+ * uses this list. Editing stays with the company_owner sub-role.
  *
  * A user is inside a company when they are its owner (companies.user_id),
  * one of its employees (company_employees), or a member of any of its groups.

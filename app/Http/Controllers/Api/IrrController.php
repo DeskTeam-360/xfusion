@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Support\WpAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\CompanyGroup;
-use App\Models\CompanyGroupDetail;
 use App\Models\IrrCommitment;
 use App\Models\IrrConversationAgreement;
 use App\Models\IrrEvidenceSnapshot;
@@ -20,8 +19,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * IRR picker + wizard bridge for the WordPress [fusion_irr_wizard] shortcode.
  *
- * One IRR per (employee, calendar year). Leaders start reviews for employees
- * in groups they lead — same roster source as the 1-on-1 meeting picker.
+ * One IRR per (employee, calendar year). Anyone inside the company may view
+ * a review. Only the company_owner sub-role may start or edit one.
  */
 class IrrController extends Controller
 {
@@ -39,25 +38,24 @@ class IrrController extends Controller
 
         $this->companyGroupSync->syncAllFromCompanyGroups();
 
-        $groups = array_values(array_filter(
-            $this->companyGroupSync->groupsForUser($userId),
-            fn (array $g) => ($g['role'] ?? '') === 'leader'
-        ));
-
-        // WordPress administrators browse every review read-only (never create).
         $isViewer = WpAdmin::isAdministrator($userId);
-        if ($isViewer) {
-            $groups = [];
+        $canCreate = ! $isViewer && \App\Support\SubRole::of($userId) === \App\Support\SubRole::COMPANY_OWNER;
+        $groups = [];
+        if ($canCreate) {
+            $groups = $this->companyGroupSync->groupsForCompanies(
+                \App\Support\FusionAccess::editableOrgCompanyIds($userId)->all()
+            );
+            $canCreate = $groups !== [];
         }
 
         $reviews = $this->reviewsForUser($userId);
-        $hasAccess = $isViewer || $groups !== [] || $reviews !== [];
+        $hasAccess = $isViewer || $reviews !== [] || \App\Support\FusionAccess::viewableCompanyIds($userId)->isNotEmpty();
 
         return response()->json([
             'success' => true,
             'has_access' => $hasAccess,
-            'is_viewer' => $isViewer,
-            'can_create' => $groups !== [],
+            'is_viewer' => $isViewer || ! $canCreate,
+            'can_create' => $canCreate,
             'data' => [
                 'groups' => $groups,
                 'reviews' => $reviews,
@@ -148,8 +146,16 @@ class IrrController extends Controller
         $groupId = (int) $data['company_group_id'];
         $employeeId = (int) $data['employee_user_id'];
 
-        if ($userId < 1 || ! $this->companyGroupSync->isMemberOfLeaderGroup($userId, $employeeId, $groupId)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this employee in the selected group.'], 403);
+        $group = CompanyGroup::query()->with('details')->find($groupId);
+        if ($userId < 1 || $group === null || ! \App\Support\FusionAccess::isCompanyOwnerOf($userId, (int) $group->company_id)) {
+            return response()->json(['success' => false, 'message' => 'Only the company owner can start a review.'], 403);
+        }
+
+        $employeeInGroup = $group->details->contains(
+            fn ($detail) => (int) $detail->user_id === $employeeId
+        );
+        if (! $employeeInGroup) {
+            return response()->json(['success' => false, 'message' => 'That person is not in the selected group.'], 403);
         }
 
         $existing = IrrReview::query()
@@ -169,14 +175,12 @@ class IrrController extends Controller
             ]);
         }
 
-        $group = CompanyGroup::query()->find($groupId);
-        if ($group === null) {
-            return response()->json(['success' => false, 'message' => 'Group not found.'], 404);
-        }
+        $leaderDetail = $group->details->firstWhere('status', CompanyGroup::STATUS_LEADER);
+        $managerId = $leaderDetail ? (int) $leaderDetail->user_id : $userId;
 
         $review = IrrReview::create([
             'employee_user_id' => $employeeId,
-            'manager_user_id' => $userId,
+            'manager_user_id' => $managerId > 0 ? $managerId : $userId,
             'company_id' => $group->company_id,
             'company_group_id' => $group->id,
             'year' => (int) $data['year'],
@@ -450,6 +454,14 @@ class IrrController extends Controller
             'sign_role' => 'nullable|in:employee,leader',
         ]);
 
+        $wantsNotes = $request->has('conversation_notes') || ! empty($data['conversation_date']);
+        if ($wantsNotes && ! $this->canEditReview($userId, $irr)) {
+            return $this->forbidden();
+        }
+        if (empty($data['sign_role']) && ! $this->canEditReview($userId, $irr)) {
+            return $this->forbidden();
+        }
+
         $agreement = IrrConversationAgreement::query()->firstOrNew(['review_id' => $irr->id]);
         $agreement->review_id = $irr->id;
 
@@ -605,23 +617,7 @@ class IrrController extends Controller
      */
     private function reviewsForUser(int $userId): array
     {
-        if (WpAdmin::isAdministrator($userId)) {
-            return IrrReview::query()
-                ->with([
-                    'employee:ID,display_name,user_nicename',
-                    'manager:ID,display_name,user_nicename',
-                    'companyGroup:id,title',
-                    'company:id,title',
-                ])
-                ->orderByDesc('year')
-                ->orderByDesc('id')
-                ->get()
-                ->map(fn (IrrReview $review) => $this->reviewListPayload($review, $userId))
-                ->values()
-                ->all();
-        }
-
-        $teamMemberIds = $this->companyGroupSync->teamMemberUserIdsForLeader($userId);
+        $companyIds = \App\Support\FusionAccess::viewableCompanyIds($userId);
 
         return IrrReview::query()
             ->with([
@@ -630,10 +626,10 @@ class IrrController extends Controller
                 'companyGroup:id,title',
                 'company:id,title',
             ])
-            ->where(function ($q) use ($userId, $teamMemberIds) {
+            ->where(function ($q) use ($userId, $companyIds) {
                 $q->where('employee_user_id', $userId);
-                if ($teamMemberIds !== []) {
-                    $q->orWhereIn('employee_user_id', $teamMemberIds);
+                if ($companyIds->isNotEmpty()) {
+                    $q->orWhereIn('company_id', $companyIds);
                 }
             })
             ->orderByDesc('year')
@@ -693,16 +689,12 @@ class IrrController extends Controller
             return true;
         }
 
-        return in_array(
-            (int) $review->employee_user_id,
-            $this->companyGroupSync->teamMemberUserIdsForLeader($userId),
-            true
-        );
+        return \App\Support\FusionAccess::canViewCompany($userId, (int) $review->company_id);
     }
 
     private function canEditReview(int $userId, IrrReview $review): bool
     {
-        // Administrators only view; the review belongs to its manager/employee pairing.
+        // Administrators only view.
         if (WpAdmin::isAdministrator($userId)) {
             return false;
         }
@@ -711,36 +703,7 @@ class IrrController extends Controller
             return false;
         }
 
-        if ((int) $review->manager_user_id === $userId) {
-            return true;
-        }
-
-        if ($review->company_group_id !== null
-            && $this->leadableGroupIds($userId)->contains((int) $review->company_group_id)) {
-            return $this->companyGroupSync->isMemberOfLeaderGroup(
-                $userId,
-                (int) $review->employee_user_id,
-                (int) $review->company_group_id
-            );
-        }
-
-        return in_array(
-            (int) $review->employee_user_id,
-            $this->companyGroupSync->teamMemberUserIdsForLeader($userId),
-            true
-        );
-    }
-
-    private function leadableGroupIds(int $userId)
-    {
-        return CompanyGroupDetail::query()
-            ->where('user_id', $userId)
-            ->where('status', CompanyGroup::STATUS_LEADER)
-            ->whereHas('companyGroup')
-            ->pluck('company_group_id')
-            ->filter()
-            ->unique()
-            ->values();
+        return \App\Support\FusionAccess::isCompanyOwnerOf($userId, (int) $review->company_id);
     }
 
     private function userDisplayName(?User $user): string

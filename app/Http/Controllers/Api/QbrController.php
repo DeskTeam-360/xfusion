@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\DB;
  * QBR picker + wizard bridge for the WordPress [fusion_qbr_wizard] shortcode.
  *
  * Business rule: one QBR exists per (company GROUP, quarter, year) — enforced
- * by the `qbr_group_period_uq` unique key on wp_fusion_qbrs. Same
- * leader-edits / member-views access model as ArpController.
+ * by the `qbr_group_period_uq` unique key on wp_fusion_qbrs. Anyone inside
+ * the company may view a QBR. Only the company_owner sub-role (or a Super
+ * Admin) may create or edit it.
  */
 class QbrController extends Controller
 {
@@ -36,18 +37,10 @@ class QbrController extends Controller
             return response()->json(['success' => false, 'message' => 'user_id is required'], 422);
         }
 
-        $groups = \App\Support\WpAdmin::isAdministrator($userId)
-            ? CompanyGroup::query()->with('company:id,title')->get()
-            : CompanyGroupDetail::query()
-                ->where('user_id', $userId)
-                ->where('status', CompanyGroup::STATUS_LEADER)
-                ->whereHas('companyGroup')
-                ->with('companyGroup:id,company_id,title', 'companyGroup.company:id,title')
-                ->get()
-                ->pluck('companyGroup')
-                ->filter()
-                ->unique('id')
-                ->values();
+        $groups = CompanyGroup::query()
+            ->whereIn('id', $this->leadableGroupIds($userId))
+            ->with('company:id,title')
+            ->get();
 
         return response()->json([
             'success' => true,
@@ -111,7 +104,7 @@ class QbrController extends Controller
         ]);
 
         if ($userId < 1 || ! $this->leadableGroupIds($userId)->contains((int) $data['company_group_id'])) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this QBR.'], 403);
         }
 
         $group = CompanyGroup::find($data['company_group_id']);
@@ -870,69 +863,17 @@ class QbrController extends Controller
 
     private function forbidden()
     {
-        return response()->json(['success' => false, 'message' => 'You do not lead this QBR\'s company group.'], 403);
+        return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this QBR.'], 403);
     }
 
     private function leadableGroupIds(int $userId)
     {
-        // WordPress administrators can work in every group of every company.
-        if (\App\Support\WpAdmin::isAdministrator($userId)) {
-            return CompanyGroup::query()->pluck('id')->values();
-        }
-
-        return CompanyGroupDetail::query()
-            ->where('user_id', $userId)
-            ->where('status', CompanyGroup::STATUS_LEADER)
-            ->whereHas('companyGroup')
-            ->pluck('company_group_id')
-            ->filter()
-            ->unique()
-            ->values();
+        return \App\Support\FusionAccess::editableGroupIds($userId);
     }
 
-    private function memberGroupIds(int $userId)
-    {
-        if (\App\Support\WpAdmin::isAdministrator($userId)) {
-            return CompanyGroup::query()->pluck('id')->values();
-        }
-
-        return CompanyGroupDetail::query()
-            ->where('user_id', $userId)
-            ->whereHas('companyGroup')
-            ->pluck('company_group_id')
-            ->filter()
-            ->unique()
-            ->values();
-    }
-
-    /**
-     * Every group whose QBR this user may VIEW (read-only unless also in
-     * leadableGroupIds()). Company Leaders (companies.user_id) and anyone
-     * who leads at least one group in a company can see every QBR across
-     * that whole company, not just their own group's — editing still
-     * requires actually leading that specific group.
-     */
     private function viewableGroupIds(int $userId)
     {
-        $memberGroupIds = $this->memberGroupIds($userId);
-
-        $companyIds = CompanyGroup::query()
-            ->whereIn('id', $this->leadableGroupIds($userId))
-            ->pluck('company_id')
-            ->merge(\App\Models\Company::where('user_id', $userId)->pluck('id'))
-            // Everyone inside the organization (employees, group members) sees the
-            // company's QBR list too — read-only; editing still needs leading the group.
-            ->merge(\App\Support\CompanyMembership::companyIdsFor($userId))
-            ->filter()
-            ->unique();
-
-        if ($companyIds->isEmpty()) {
-            return $memberGroupIds;
-        }
-
-        $companyWideGroupIds = CompanyGroup::whereIn('company_id', $companyIds)->pluck('id');
-
-        return $memberGroupIds->merge($companyWideGroupIds)->unique()->values();
+        return \App\Support\FusionAccess::viewableGroupIds($userId);
     }
 
     /** Merge one step's completion flag into the JSON step_progress map. */

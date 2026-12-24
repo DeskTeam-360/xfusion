@@ -259,14 +259,105 @@ class OneOnOneCompanyGroupSyncService
     }
 
     /**
+     * Groups in these companies, shaped like a leader roster so the company
+     * owner can start reviews and meetings for any group.
+     *
+     * @param  list<int>  $companyIds
      * @return list<array<string, mixed>>
      */
-    public function meetingsForUser(int $userId, bool $asViewer = false): array
+    public function groupsForCompanies(array $companyIds): array
     {
-        // $asViewer: a WordPress administrator browsing every pair read-only.
+        if ($companyIds === []) {
+            return [];
+        }
+
+        $groups = [];
+        $rows = CompanyGroup::query()
+            ->whereIn('company_id', $companyIds)
+            ->with(['company', 'details'])
+            ->orderBy('title')
+            ->get();
+
+        foreach ($rows as $group) {
+            $leaderDetail = $group->details->firstWhere('status', CompanyGroup::STATUS_LEADER);
+            $leaderUserId = $leaderDetail ? (int) $leaderDetail->user_id : 0;
+            $leaderPayload = null;
+            if ($leaderUserId > 0) {
+                $leaderUser = User::query()->find($leaderUserId, ['ID', 'display_name', 'user_nicename']);
+                if ($leaderUser !== null) {
+                    $leaderPayload = [
+                        'id' => (int) $leaderUser->ID,
+                        'name' => $leaderUser->display_name ?: $leaderUser->user_nicename,
+                    ];
+                }
+            }
+
+            $memberIds = $group->details
+                ->where('status', CompanyGroup::STATUS_MEMBER)
+                ->pluck('user_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn ($id) => $id > 0 && $id !== $leaderUserId)
+                ->values()
+                ->all();
+
+            $employees = $memberIds === []
+                ? collect()
+                : User::query()->whereIn('ID', $memberIds)->orderBy('display_name')->get(['ID', 'display_name', 'user_nicename']);
+
+            $pairs = $memberIds === [] || $leaderUserId < 1
+                ? collect()
+                : OneOnOne::query()
+                    ->where('leader_user_id', $leaderUserId)
+                    ->whereIn('employee_user_id', $memberIds)
+                    ->where('status', OneOnOne::STATUS_ACTIVE)
+                    ->get(['id', 'employee_user_id'])
+                    ->keyBy('employee_user_id');
+
+            $entry = [
+                'id' => (int) $group->id,
+                'title' => (string) $group->title,
+                'company' => (string) ($group->company?->title ?? ''),
+                'company_id' => (int) $group->company_id,
+                'role' => 'leader',
+                'leader' => $leaderPayload,
+                'members' => [],
+                'pair_id' => null,
+                'counterpart' => null,
+            ];
+
+            foreach ($employees as $employee) {
+                $entry['members'][] = [
+                    'employee' => [
+                        'id' => (int) $employee->ID,
+                        'name' => $employee->display_name ?: $employee->user_nicename,
+                    ],
+                    'pair_id' => isset($pairs[$employee->ID]) ? (int) $pairs[$employee->ID]->id : null,
+                ];
+            }
+
+            $groups[] = $entry;
+        }
+
+        return $groups;
+    }
+
+    /**
+     * @param  list<int>|null  $companyIds  when set, only pairs in these companies
+     * @return list<array<string, mixed>>
+     */
+    public function meetingsForUser(int $userId, bool $asViewer = false, ?array $companyIds = null): array
+    {
+        // $asViewer: read-only browsing. Participants still keep their own role.
         $pairs = OneOnOne::query()
             ->where('status', OneOnOne::STATUS_ACTIVE)
-            ->when(! $asViewer, function ($query) use ($userId) {
+            ->when($companyIds !== null, function ($query) use ($companyIds, $userId) {
+                $query->where(function ($q) use ($companyIds, $userId) {
+                    $q->whereIn('company_id', $companyIds === [] ? [0] : $companyIds)
+                        ->orWhere('leader_user_id', $userId)
+                        ->orWhere('employee_user_id', $userId);
+                });
+            })
+            ->when(! $asViewer && $companyIds === null, function ($query) use ($userId) {
                 $query->where(function ($q) use ($userId) {
                     $q->where('leader_user_id', $userId)->orWhere('employee_user_id', $userId);
                 });
@@ -294,7 +385,9 @@ class OneOnOneCompanyGroupSyncService
                 continue;
             }
 
-            $role = $asViewer ? 'viewer' : ($pair->leader_user_id === $userId ? 'leader' : 'employee');
+            $role = $pair->leader_user_id === $userId
+                ? 'leader'
+                : ($pair->employee_user_id === $userId ? 'employee' : 'viewer');
             $leaderName = $pair->leader ? ($pair->leader->display_name ?: $pair->leader->user_nicename) : '—';
             $employeeName = $pair->employee ? ($pair->employee->display_name ?: $pair->employee->user_nicename) : '—';
             $counterpartName = $role === 'viewer'

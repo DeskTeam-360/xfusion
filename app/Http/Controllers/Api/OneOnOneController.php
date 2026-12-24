@@ -232,6 +232,7 @@ class OneOnOneController extends Controller
     public function scheduleForEmployee(Request $request)
     {
         $data = $request->validate([
+            'user_id' => 'nullable|integer|min:1',
             'leader_user_id' => 'required|integer|min:1',
             'employee_user_id' => 'required|integer|min:1|different:leader_user_id',
             'scheduled_at' => 'required|date',
@@ -239,16 +240,29 @@ class OneOnOneController extends Controller
             'group_id' => 'nullable|integer|min:1',
         ]);
 
+        $callerId = (int) ($data['user_id'] ?? $data['leader_user_id']);
         $leaderUserId = (int) $data['leader_user_id'];
         $employeeUserId = (int) $data['employee_user_id'];
         $groupId = isset($data['group_id']) ? (int) $data['group_id'] : 0;
 
         if ($groupId > 0) {
-            if (! $this->companyGroupSync->isMemberOfLeaderGroup($leaderUserId, $employeeUserId, $groupId)) {
+            $group = CompanyGroup::query()->with('details')->find($groupId);
+            if ($group === null) {
+                return response()->json(['success' => false, 'message' => 'Group not found.'], 404);
+            }
+            if (! \App\Support\FusionAccess::isCompanyOwnerOf($callerId, (int) $group->company_id)) {
+                return response()->json(['success' => false, 'message' => 'Only the company owner can schedule a meeting.'], 403);
+            }
+            $leaderDetail = $group->details->firstWhere('status', CompanyGroup::STATUS_LEADER);
+            $leaderUserId = $leaderDetail ? (int) $leaderDetail->user_id : 0;
+            $employeeInGroup = $group->details->contains(
+                fn ($detail) => (int) $detail->user_id === $employeeUserId
+            );
+            if ($leaderUserId < 1 || ! $employeeInGroup || $leaderUserId === $employeeUserId) {
                 return response()->json(['success' => false, 'message' => 'Employee is not a member of this group.'], 403);
             }
-        } elseif (! $this->canLeaderScheduleFor($leaderUserId, $employeeUserId)) {
-            return response()->json(['success' => false, 'message' => 'Not allowed to schedule for this team member.'], 403);
+        } else {
+            return response()->json(['success' => false, 'message' => 'Only the company owner can schedule a meeting.'], 403);
         }
 
         $this->companyGroupSync->syncAllFromCompanyGroups();
@@ -308,20 +322,26 @@ class OneOnOneController extends Controller
 
         $user = User::query()->find($userId, ['ID', 'display_name', 'user_nicename']);
 
-        // WordPress administrators browse every pair read-only: no groups, so
-        // nothing can be scheduled from here.
         $isViewer = WpAdmin::isAdministrator($userId);
+        $canCreate = ! $isViewer && \App\Support\SubRole::of($userId) === \App\Support\SubRole::COMPANY_OWNER;
+        $companyIds = \App\Support\FusionAccess::viewableCompanyIds($userId)->all();
+        $groups = $canCreate
+            ? $this->companyGroupSync->groupsForCompanies(
+                \App\Support\FusionAccess::editableOrgCompanyIds($userId)->all()
+            )
+            : [];
 
         return response()->json([
             'success' => true,
-            'is_viewer' => $isViewer,
+            'is_viewer' => $isViewer || ! $canCreate,
+            'can_create' => $canCreate && $groups !== [],
             'data' => [
                 'user' => $user ? [
                     'id' => (int) $user->ID,
                     'name' => $user->display_name ?: $user->user_nicename,
                 ] : null,
-                'groups' => $isViewer ? [] : $this->companyGroupSync->groupsForUser($userId),
-                'meetings' => $this->companyGroupSync->meetingsForUser($userId, $isViewer),
+                'groups' => $groups,
+                'meetings' => $this->companyGroupSync->meetingsForUser($userId, true, $companyIds),
             ],
         ]);
     }
@@ -474,8 +494,9 @@ class OneOnOneController extends Controller
             'meeting_link' => 'nullable|url|max:500',
         ]);
 
-        if ((int) $oneOnOne->leader_user_id !== (int) $data['user_id']) {
-            return response()->json(['success' => false, 'message' => 'Only the leader can schedule this meeting.'], 403);
+        $callerId = (int) $data['user_id'];
+        if (! \App\Support\FusionAccess::isCompanyOwnerOf($callerId, (int) $oneOnOne->company_id)) {
+            return response()->json(['success' => false, 'message' => 'Only the company owner can schedule this meeting.'], 403);
         }
 
         $conversation = $oneOnOne->conversations()->create([
@@ -574,6 +595,8 @@ class OneOnOneController extends Controller
                 $yourRole = 'leader';
             } elseif ((int) $pair->employee_user_id === $access['user_id']) {
                 $yourRole = 'employee';
+            } else {
+                $yourRole = 'viewer';
             }
         }
 
@@ -1007,9 +1030,10 @@ class OneOnOneController extends Controller
         }
 
         $isParticipant = (int) $pair->leader_user_id === $userId || (int) $pair->employee_user_id === $userId;
+        $isCompanyViewer = ! $isParticipant && \App\Support\FusionAccess::canViewCompany($userId, (int) $pair->company_id);
 
         if ($scope === 'evidence') {
-            if (! $isParticipant && ! $isAdmin) {
+            if (! $isParticipant && ! $isAdmin && ! $isCompanyViewer) {
                 return response()->json(['success' => false, 'message' => 'Not authorized for this conversation.'], 403);
             }
 
@@ -1017,7 +1041,7 @@ class OneOnOneController extends Controller
             $completed = $conversation->status === OneOnOneConversation::STATUS_COMPLETED;
 
             if (! $isParticipant) {
-                // Administrator from outside the pair: no raw preparation, read-only.
+                // Outside the pair: no raw preparation, read-only.
                 return ['user_id' => $userId, 'roles' => [], 'is_admin' => true, 'read_only' => true, 'notes_scope' => ($revealed || $completed) ? 'all' : 'own'];
             }
 
@@ -1040,7 +1064,7 @@ class OneOnOneController extends Controller
         // preparation privacy below — otherwise an admin leader/employee
         // would see the other side's private answers, which is exactly the
         // leak this endpoint exists to prevent.
-        if ($isAdmin && ! $isParticipant) {
+        if (($isAdmin || $isCompanyViewer) && ! $isParticipant) {
             $revealed = $conversation->preparations()->where('is_revealed', true)->exists();
             $completed = $conversation->status === OneOnOneConversation::STATUS_COMPLETED;
 
@@ -1577,8 +1601,8 @@ class OneOnOneController extends Controller
 
         $userId = (int) $request->input('user_id');
         $pair = $conversation->oneOnOne;
-        if ($pair === null || (int) $pair->leader_user_id !== $userId) {
-            return response()->json(['success' => false, 'message' => 'Only the leader can delete this meeting.'], 403);
+        if ($pair === null || ! \App\Support\FusionAccess::isCompanyOwnerOf($userId, (int) $pair->company_id)) {
+            return response()->json(['success' => false, 'message' => 'Only the company owner can delete this meeting.'], 403);
         }
 
         if ($conversation->status === OneOnOneConversation::STATUS_COMPLETED) {
@@ -1604,12 +1628,18 @@ class OneOnOneController extends Controller
      */
     private function canViewPair(int $userId, OneOnOne $pair): bool
     {
-        return $this->isPairParticipant($userId, $pair) || WpAdmin::isAdministrator($userId);
+        return $this->isPairParticipant($userId, $pair)
+            || WpAdmin::isAdministrator($userId)
+            || \App\Support\FusionAccess::canViewCompany($userId, (int) $pair->company_id);
     }
 
     private function canViewConversation(int $userId, OneOnOneConversation $conversation): bool
     {
-        return $this->isConversationParticipant($userId, $conversation) || WpAdmin::isAdministrator($userId);
+        $pair = $conversation->oneOnOne;
+
+        return $this->isConversationParticipant($userId, $conversation)
+            || WpAdmin::isAdministrator($userId)
+            || ($pair !== null && \App\Support\FusionAccess::canViewCompany($userId, (int) $pair->company_id));
     }
 
     private function isPairParticipant(int $userId, OneOnOne $pair): bool

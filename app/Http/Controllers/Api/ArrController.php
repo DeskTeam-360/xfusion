@@ -50,9 +50,6 @@ class ArrController extends Controller
             return response()->json(['success' => false, 'message' => 'user_id is required'], 422);
         }
 
-        // ARR is company-leader-only: the pool here must match
-        // leadableCompanyIds()/memberCompanyIds() below, or a group leader
-        // could pick a group here and then get rejected by store().
         $leadableCompanyIds = $this->leadableCompanyIds($userId);
 
         $groups = CompanyGroup::query()
@@ -128,7 +125,7 @@ class ArrController extends Controller
         $companyId = $group->company_id;
 
         if (! $this->leadableCompanyIds($userId)->contains($companyId)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this company.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARR.'], 403);
         }
 
         $existing = Arr::query()
@@ -722,35 +719,15 @@ class ArrController extends Controller
         $arr->update(['step_progress' => $progress]);
     }
 
-    /** Company ids where the user leads at least one group. */
-    /**
-     * ARR is company-leader-only: nobody else (group leaders, members)
-     * gets any access — not even read-only. This deliberately does NOT
-     * fall back to group leadership like QBR does.
-     */
+    /** Companies whose ARR this user may add or edit. */
     private function leadableCompanyIds(int $userId)
     {
-        // WordPress administrators can work in every company.
-        if (\App\Support\WpAdmin::isAdministrator($userId)) {
-            return \App\Models\Company::query()->pluck('id')->values();
-        }
-
-        return \App\Models\Company::query()
-            ->where('user_id', $userId)
-            ->pluck('id')
-            ->values();
+        return \App\Support\FusionAccess::editableOrgCompanyIds($userId);
     }
 
-    /**
-     * Companies whose ARR this user may SEE: everyone inside the organization
-     * (owner, employees, group members). Only the owner can edit — see
-     * leadableCompanyIds(); the endpoints that write all check that one.
-     */
+    /** Companies whose ARR this user may see. */
     private function memberCompanyIds(int $userId)
     {
-        return $this->leadableCompanyIds($userId)
-            ->merge(\App\Support\CompanyMembership::companyIdsFor($userId))
-            ->unique()
-            ->values();
+        return \App\Support\FusionAccess::viewableCompanyIds($userId);
     }
 }

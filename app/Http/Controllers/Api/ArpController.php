@@ -23,12 +23,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Business rule: one ARP exists per (company, calendar year) — enforced by
  * the `arp_company_year_uq` unique key on wp_fusion_arps. ARP is
- * organization-wide rather than scoped to a single company group: any user
- * who leads at least one company group may create/edit that company's ARP;
- * any member of any group in the company may view it read-only. The
- * "create new ARP" form still picks a group (leader-identification UX),
- * and store() resolves company_id from it, but the underlying ARP row
- * itself is one-per-company-per-year — same pattern as ARR.
+ * organization-wide rather than scoped to a single company group. Anyone
+ * inside the company may view the ARP. Only the company_owner sub-role
+ * (or a Super Admin) may create or edit it.
  */
 class ArpController extends Controller
 {
@@ -44,9 +41,6 @@ class ArpController extends Controller
             return response()->json(['success' => false, 'message' => 'user_id is required'], 422);
         }
 
-        // ARP is company-leader-only: the pool here must match
-        // leadableCompanyIds()/memberCompanyIds() below, or a group leader
-        // could pick a company here and then get rejected by store().
         $companies = \App\Models\Company::query()
             ->whereIn('id', $this->leadableCompanyIds($userId))
             ->orderBy('title')
@@ -66,8 +60,6 @@ class ArpController extends Controller
             return response()->json(['success' => false, 'message' => 'user_id is required'], 422);
         }
 
-        // ARP is company-leader-only — memberCompanyIds() and
-        // leadableCompanyIds() are the same set here, unlike QBR.
         $memberCompanyIds = $this->memberCompanyIds($userId);
         if ($memberCompanyIds->isEmpty()) {
             return response()->json(['success' => true, 'data' => [], 'has_access' => false]);
@@ -101,6 +93,9 @@ class ArpController extends Controller
     public function show(Request $request, Arp $arp)
     {
         $userId = (int) $request->query('user_id');
+        if ($userId < 1 || ! $this->memberCompanyIds($userId)->contains($arp->company_id)) {
+            return response()->json(['success' => false, 'message' => 'You do not have access to this ARP.'], 403);
+        }
 
         return response()->json([
             'success' => true,
@@ -277,7 +272,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $version = ArpVersion::create([
@@ -306,7 +301,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         // Mirrors QBR/ARR/IRR's publish gate — Step 8's "Review Your Plan"
@@ -370,7 +365,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         if ($arp->status !== Arp::STATUS_ACTIVE) {
@@ -431,7 +426,7 @@ class ArpController extends Controller
         $companyId = (int) $data['company_id'];
 
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($companyId)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead a group in this company.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $existing = Arp::where('company_id', $companyId)->where('year', $data['year'])->first();
@@ -484,7 +479,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $values = $request->input('values', []);
@@ -511,7 +506,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $values = $request->input('values', []);
@@ -538,7 +533,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $values = $request->input('values', []);
@@ -571,7 +566,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $data = $request->validate([
@@ -634,7 +629,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $data = $request->validate([
@@ -711,7 +706,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $data = $request->validate([
@@ -796,7 +791,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $missing = app(ArpPlanService::class)->readyForAiReviewIssues($arp);
@@ -850,7 +845,7 @@ class ArpController extends Controller
     {
         $userId = (int) $request->input('user_id');
         if ($userId < 1 || ! $this->leadableCompanyIds($userId)->contains($arp->company_id)) {
-            return response()->json(['success' => false, 'message' => 'You do not lead this ARP\'s company group.'], 403);
+            return response()->json(['success' => false, 'message' => 'Only the company owner can add or edit this ARP.'], 403);
         }
 
         $data = $request->validate([
@@ -871,35 +866,15 @@ class ArpController extends Controller
         ]);
     }
 
-    /** Company ids where the user leads at least one group. */
-    /**
-     * ARP is company-leader-only: nobody else (group leaders, members)
-     * gets any access — not even read-only. This deliberately does NOT
-     * fall back to group leadership like QBR does.
-     */
+    /** Companies whose ARP this user may add or edit. */
     private function leadableCompanyIds(int $userId)
     {
-        // WordPress administrators can work in every company.
-        if (\App\Support\WpAdmin::isAdministrator($userId)) {
-            return \App\Models\Company::query()->pluck('id')->values();
-        }
-
-        return \App\Models\Company::query()
-            ->where('user_id', $userId)
-            ->pluck('id')
-            ->values();
+        return \App\Support\FusionAccess::editableOrgCompanyIds($userId);
     }
 
-    /**
-     * Companies whose ARP this user may SEE: everyone inside the organization
-     * (owner, employees, group members). Only the owner can edit — see
-     * leadableCompanyIds(); the endpoints that write all check that one.
-     */
+    /** Companies whose ARP this user may see. */
     private function memberCompanyIds(int $userId)
     {
-        return $this->leadableCompanyIds($userId)
-            ->merge(\App\Support\CompanyMembership::companyIdsFor($userId))
-            ->unique()
-            ->values();
+        return \App\Support\FusionAccess::viewableCompanyIds($userId);
     }
 }
