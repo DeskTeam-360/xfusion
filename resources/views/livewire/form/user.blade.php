@@ -30,7 +30,6 @@
     <x-form-section title="Access and company" description="What this person can open, their sub-role, and which company they belong to."/>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:0 1.5rem;align-items:start">
-    <div>
         @php($viewerIsSuper = \App\Support\SystemRole::isSuperAdmin((int) auth()->id()))
         @if($action == 'update' && \App\Support\SystemRole::ownsAnyCompany((int) $dataId))
             <div class="mb-3">
@@ -39,29 +38,43 @@
                 <p style="margin:.35rem 0 0;font-size:.85rem;color:#374151">This person owns a company. To change that, pick another owner on the company's edit page.</p>
             </div>
         @elseif($viewerIsSuper)
-            <x-select model="systemRole" :options="[['value' => 'Staff Company', 'title' => 'Staff Company'], ['value' => 'Super Admin', 'title' => 'Super Admin']]" required="true" title="Role"/>
-            <p style="margin:-.35rem 0 1rem;font-size:.85rem;color:#374151">Super Admin is a full WordPress administrator with access to every company.</p>
+            <div>
+                <x-select model="systemRole" :options="[['value' => 'Staff Company', 'title' => 'Staff Company'], ['value' => 'Super Admin', 'title' => 'Super Admin']]" required="true" title="Role"/>
+                <p style="margin:-.35rem 0 1rem;font-size:.85rem;color:#374151">Super Admin is a full WordPress administrator with access to every company.</p>
+            </div>
         @endif
-        <x-select model="role" :options="$roleOptions" required="true" title="Course access"/>
         <x-select model="subRole" :options="\App\Support\SubRole::options()" required="true" title="Sub-role"
                   help="Company owner, executive, leadership, or individual. Company ownership is still set on the company page."/>
-    </div>
+        <x-select model="role" :options="$roleOptions" required="true" title="Course access"/>
 
-    <div class="mb-3">
-        <label for="f-company" class="form-label mb-2">Company</label>
+        <div class="mb-3">
+            <label for="f-company" class="form-label mb-2">Company</label>
 
-        @if($action=="create" && empty($companyId))
-            <label for="create-new-company" style="display:flex;align-items:center;gap:.6rem;margin:0 0 .6rem;cursor:pointer">
-                <input type="checkbox" id="create-new-company" wire:model.live="createNewCompany">
-                <span>Create a new company <span style="color:#4b5563">(this person becomes its leader)</span></span>
-            </label>
-            @if($createNewCompany)
-                <div style="padding:1rem;border:1px solid #e5e7eb;border-radius:.5rem;background:#f9fafb">
-                    <x-input title="New company name" model="new_company_title" required="true"/>
-                    <x-input model="new_company_logo" type="file" accept="image/jpeg,image/png,image/jpg,image/gif" ignore="{{true}}" title="Company logo (optional)"
-                             help='Must be 140×60 to 160×80 pixels. Resize on <a href="https://www.iloveimg.com/resize-image#resize-options,pixels" target="_blank" rel="noopener" class="text-blue-600 hover:text-blue-800">iLoveIMG</a>.'/>
-                    <x-input title="Company website (optional)" model="new_company_url"/>
-                </div>
+            @if($action=="create" && empty($companyId))
+                <label for="create-new-company" style="display:flex;align-items:center;gap:.6rem;margin:0 0 .6rem;cursor:pointer">
+                    <input type="checkbox" id="create-new-company" wire:model.live="createNewCompany">
+                    <span>Create a new company <span style="color:#4b5563">(this person becomes its leader)</span></span>
+                </label>
+                @if($createNewCompany)
+                    <div style="padding:1rem;border:1px solid #e5e7eb;border-radius:.5rem;background:#f9fafb">
+                        <x-input title="New company name" model="new_company_title" required="true"/>
+                        <x-input model="new_company_logo" type="file" accept="image/jpeg,image/png,image/jpg,image/gif" ignore="{{true}}" title="Company logo (optional)"
+                                 help='Must be 140×60 to 160×80 pixels. Resize on <a href="https://www.iloveimg.com/resize-image#resize-options,pixels" target="_blank" rel="noopener" class="text-blue-600 hover:text-blue-800">iLoveIMG</a>.'/>
+                        <x-input title="Company website (optional)" model="new_company_url"/>
+                    </div>
+                @else
+                    <select id="f-company" wire:model="company_id" class="py-2.5 px-4 form-control">
+                        <option value="0">No company</option>
+                        @foreach($optionCompany as $key=>$value)
+                            <option value="{{ $key }}">{{ $value }}</option>
+                        @endforeach
+                    </select>
+                @endif
+            @elseif($action=="create" && !empty($companyId))
+                <p class="form-control bg-gray-50 dark:bg-darkborder rounded px-3 py-2 mb-0">
+                    {{ $optionCompany[$companyId] ?? ('Company #' . $companyId) }}
+                </p>
+                <p style="margin:.35rem 0 0;font-size:.85rem;color:#374151">New users are linked to this company automatically.</p>
             @else
                 <select id="f-company" wire:model="company_id" class="py-2.5 px-4 form-control">
                     <option value="0">No company</option>
@@ -70,21 +83,7 @@
                     @endforeach
                 </select>
             @endif
-        @elseif($action=="create" && !empty($companyId))
-            <p class="form-control bg-gray-50 dark:bg-darkborder rounded px-3 py-2 mb-0">
-                {{ $optionCompany[$companyId] ?? ('Company #' . $companyId) }}
-            </p>
-            <p style="margin:.35rem 0 0;font-size:.85rem;color:#374151">New users are linked to this company automatically.</p>
-        @else
-            <select id="f-company" wire:model="company_id" class="py-2.5 px-4 form-control">
-                <option value="0">No company</option>
-                @foreach($optionCompany as $key=>$value)
-                    <option value="{{ $key }}">{{ $value }}</option>
-                @endforeach
-            </select>
-        @endif
-    </div>
-
+        </div>
     </div>
 
     <x-form-section title="Options"/>
