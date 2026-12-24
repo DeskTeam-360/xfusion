@@ -29,7 +29,11 @@
 
     <x-form-section title="Access and company" description="What this person can open, their sub-role, and which company they belong to."/>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:0 1.5rem;align-items:start">
+    <style>
+        .xf-user-access-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1.5rem;align-items:start}
+        @media (max-width:40rem){.xf-user-access-grid{grid-template-columns:1fr}}
+    </style>
+    <div class="xf-user-access-grid">
         @php($viewerIsSuper = \App\Support\SystemRole::isSuperAdmin((int) auth()->id()))
         @if($action == 'update' && \App\Support\SystemRole::ownsAnyCompany((int) $dataId))
             <div class="mb-3">
@@ -51,10 +55,6 @@
             <label for="f-company" class="form-label mb-2">Company</label>
 
             @if($action=="create" && empty($companyId))
-                <label for="create-new-company" style="display:flex;align-items:center;gap:.6rem;margin:0 0 .6rem;cursor:pointer">
-                    <input type="checkbox" id="create-new-company" wire:model.live="createNewCompany">
-                    <span>Create a new company <span style="color:#4b5563">(this person becomes its leader)</span></span>
-                </label>
                 @if($createNewCompany)
                     <div style="padding:1rem;border:1px solid #e5e7eb;border-radius:.5rem;background:#f9fafb">
                         <x-input title="New company name" model="new_company_title" required="true"/>
@@ -70,6 +70,10 @@
                         @endforeach
                     </select>
                 @endif
+                <label for="create-new-company" style="display:flex;align-items:center;gap:.6rem;margin:.6rem 0 0;cursor:pointer">
+                    <input type="checkbox" id="create-new-company" wire:model.live="createNewCompany">
+                    <span>Create a new company <span style="color:#4b5563">(this person becomes its leader)</span></span>
+                </label>
             @elseif($action=="create" && !empty($companyId))
                 <p class="form-control bg-gray-50 dark:bg-darkborder rounded px-3 py-2 mb-0">
                     {{ $optionCompany[$companyId] ?? ('Company #' . $companyId) }}
